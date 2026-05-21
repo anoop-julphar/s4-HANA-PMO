@@ -1,0 +1,4462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>S/4HANA Project Organization — Julphar</title>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#eceae3;color:#1a1a1a;min-height:100vh}
+#root{max-width:1200px;margin:0 auto;padding:20px}
+input,select,textarea{font-family:inherit;font-size:13px;border:0.5px solid rgba(0,0,0,0.22);border-radius:6px;padding:6px 10px;background:#fff;color:#1a1a1a;outline:none;width:100%}
+input:focus,select:focus,textarea:focus{border-color:#185FA5;box-shadow:0 0 0 2px rgba(24,95,165,0.10)}
+button{font-family:inherit;cursor:pointer;border-radius:6px;font-size:13px;padding:6px 14px;border:0.5px solid rgba(0,0,0,0.20);background:#fff;color:#1a1a1a}
+button:hover{background:#f5f4f0}
+input[type=checkbox]{width:auto!important}</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="application/json" id="app-data">null</script>
+<script>const {
+  useState,
+  useEffect
+} = React;
+const INIT_COMPANIES = ["Julphar", "IBM", "SAP", "Other"];
+const INIT_STATUSES = ["Active", "Onboarding", "TBD", "On Leave"];
+const INIT_MODULES = ["Finance (FI/CO)", "Procurement (MM)", "Sales (SD)", "Supply Chain (PP/EWM)", "HR/Payroll (HCM)", "Master Data (MDG)", "Basis/Technical", "Integration (PI/PO)"];
+const INIT_TRACKS = ["Finance", "Procurement", "Sales", "Supply Chain", "HR", "Master Data", "Technical", "Integration"];
+const INIT_DEPTS = ["Finance", "Procurement", "Sales", "Supply Chain", "HR", "IT", "Operations", "Legal", "Executive", "Other"];
+const INIT_OCM = ["Stakeholder Engagement", "Communications", "Training & Enablement", "Readiness Assessment", "Resistance Management", "Sponsor Coalition", "HR & Culture"];
+const INIT_STEERFNS = ["Executive Leadership", "Finance", "IT", "HR", "Operations", "Sales", "Procurement", "Legal", "Supply Chain", "External / Partner"];
+const INIT_PMOAREAS = ["Governance & Reporting", "Risk & Issues", "Planning & Scheduling", "Finance & Budget", "Quality Assurance", "Document Management", "Communications & Status"];
+const INIT_ROLESPMO = ["PMO Director", "PMO Manager", "Program Manager", "Project Manager", "Project Coordinator", "Risk Manager", "Issues Manager", "Scheduler / Planner", "Financial Controller", "Reporting Analyst", "PMO Analyst", "Document Controller", "QA Lead"];
+const INIT_ROLESEXEC = ["Executive Sponsor", "Program Director", "Project Manager", "Senior Project Manager", "SI Partner Lead", "Change Manager", "PMO Lead"];
+const INIT_ROLESSTEER = ["Chair", "Executive Sponsor", "Business Unit Head", "CFO / Finance Rep", "CIO / IT Rep", "CHRO / HR Rep", "COO / Operations Rep", "Legal / Compliance Rep", "SI Partner Rep", "PMO Lead", "External Advisor", "Member"];
+const INIT_ROLESBPC = ["BPC Chair", "Business Process Owner", "Deputy BPO", "Process Expert", "Process Analyst", "Module Lead", "Business Analyst", "Key User"];
+const INIT_ROLESOCM = ["OCM Lead", "Change Champion", "Communications Lead", "Training Lead", "Training Coordinator", "HR Business Partner", "Readiness Coordinator", "Resistance Management Lead", "Dept. Change Agent"];
+const INIT_ROLESTRACK = ["Track Lead", "Deputy Track Lead", "Process Lead", "Functional Consultant", "Technical Consultant"];
+const INIT_ROLESCORE = ["Core Team Member", "Super User", "Business Analyst", "Functional Consultant", "Technical Consultant", "Key User"];
+const MTG_STATUSES = ["Scheduled", "Completed", "Cancelled", "Postponed"];
+const MTG_TYPES = ["Kickoff", "Regular", "Ad-hoc", "Emergency", "Review", "Decision"];
+const PLAN_STATUSES = ["Not Started", "In Progress", "Completed", "On Hold", "Delayed"];
+const TABS = ["Project Organization", "PMO Team", "Executive Sponsor", "Steering Committee", "Business Process Committee", "OCM Committee", "Track Leads", "Core Users / Super Users", "Project Plan", "Master Data Plan", "CSV Plan", "OCM Plan", "Project Deliverables", "CSV Deliverables"];
+const NODE_TAB = {
+  exec: 2,
+  steer: 3,
+  bpc: 4,
+  ocm: 5,
+  track: 6,
+  core: 7,
+  pmo: 1
+};
+const LS_KEY = "s4hana_v8";
+const CO = {
+  Julphar: {
+    bg: "#E1F5EE",
+    color: "#085041",
+    border: "#9FE1CB"
+  },
+  IBM: {
+    bg: "#E6F1FB",
+    color: "#0C447C",
+    border: "#B5D4F4"
+  },
+  SAP: {
+    bg: "#FAEEDA",
+    color: "#633806",
+    border: "#FAC775"
+  },
+  Other: {
+    bg: "#F1EFE8",
+    color: "#444441",
+    border: "#D3D1C7"
+  }
+};
+const ST = {
+  Active: {
+    bg: "#E1F5EE",
+    color: "#085041",
+    dot: "#1D9E75"
+  },
+  Onboarding: {
+    bg: "#FAEEDA",
+    color: "#633806",
+    dot: "#EF9F27"
+  },
+  TBD: {
+    bg: "#F1EFE8",
+    color: "#444441",
+    dot: "#888780"
+  },
+  "On Leave": {
+    bg: "#FAECE7",
+    color: "#4A1B0C",
+    dot: "#D85A30"
+  }
+};
+const MS = {
+  Scheduled: {
+    bg: "#E6F1FB",
+    color: "#0C447C"
+  },
+  Completed: {
+    bg: "#E1F5EE",
+    color: "#085041"
+  },
+  Cancelled: {
+    bg: "#FAECE7",
+    color: "#4A1B0C"
+  },
+  Postponed: {
+    bg: "#FAEEDA",
+    color: "#633806"
+  }
+};
+const PS = {
+  "Not Started": {
+    bg: "#F1EFE8",
+    color: "#444441"
+  },
+  "In Progress": {
+    bg: "#E6F1FB",
+    color: "#0C447C"
+  },
+  "Completed": {
+    bg: "#E1F5EE",
+    color: "#085041"
+  },
+  "On Hold": {
+    bg: "#FAEEDA",
+    color: "#633806"
+  },
+  "Delayed": {
+    bg: "#FAECE7",
+    color: "#4A1B0C"
+  }
+};
+const NS = {
+  exec: {
+    color: "#185FA5",
+    bg: "#E6F1FB"
+  },
+  steer: {
+    color: "#533AB7",
+    bg: "#EEEDFE"
+  },
+  pmo: {
+    color: "#5F5E5A",
+    bg: "#F1EFE8"
+  },
+  bpc: {
+    color: "#0F6E56",
+    bg: "#E1F5EE"
+  },
+  ocm: {
+    color: "#993556",
+    bg: "#FBEAF0"
+  },
+  track: {
+    color: "#854F0B",
+    bg: "#FAEEDA"
+  },
+  core: {
+    color: "#3B6D11",
+    bg: "#EAF3DE"
+  }
+};
+const AC = {
+  pmo: "#5F5E5A",
+  exec: "#185FA5",
+  steer: "#533AB7",
+  bpc: "#0F6E56",
+  ocm: "#993556",
+  track: "#854F0B",
+  core: "#3B6D11"
+};
+const ENG = {
+  Champion: {
+    bg: "#E1F5EE",
+    color: "#085041"
+  },
+  Supporter: {
+    bg: "#E6F1FB",
+    color: "#0C447C"
+  },
+  Neutral: {
+    bg: "#F1EFE8",
+    color: "#444441"
+  },
+  Resistant: {
+    bg: "#FAECE7",
+    color: "#4A1B0C"
+  }
+};
+const AVC = ["#185FA5", "#0F6E56", "#993C1D", "#533AB7", "#993556", "#3B6D11", "#854F0B"];
+const AVB = ["#E6F1FB", "#E1F5EE", "#FAECE7", "#EEEDFE", "#FBEAF0", "#EAF3DE", "#FAEEDA"];
+const ini = n => n ? n.split(" ").filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase() : "?";
+const avS = n => {
+  const i = n ? n.charCodeAt(0) % AVC.length : 0;
+  return {
+    bg: AVB[i],
+    color: AVC[i]
+  };
+};
+const uid = () => Date.now() + Math.random();
+const mkP = (role, m0, t0, o0, p0, sf0, extra = {}) => ({
+  id: uid(),
+  name: "",
+  title: "",
+  email: "",
+  phone: "",
+  company: "Julphar",
+  role,
+  status: "TBD",
+  notes: "",
+  module: m0,
+  track: t0,
+  dept: "Finance",
+  ocmArea: o0,
+  pmoArea: p0,
+  steerFn: sf0,
+  meetFreq: "Every meeting",
+  voting: "Yes",
+  decisionArea: "",
+  engLevel: "Champion",
+  ...extra
+});
+const mkM = () => ({
+  id: uid(),
+  date: "",
+  time: "",
+  type: "Regular",
+  agenda: "",
+  status: "Scheduled",
+  venue: "",
+  minutesLink: ""
+});
+const loadS = () => {
+  try {
+    const el = document.getElementById('app-data');
+    if (el) {
+      const d = JSON.parse(el.textContent);
+      if (d && d.execL) return d;
+    }
+    const s = localStorage.getItem(LS_KEY);
+    return s ? JSON.parse(s) : null;
+  } catch (e) {
+    return null;
+  }
+};
+const DEFAULT_HNODES = [{
+  id: "exec",
+  label: "Executive Sponsor",
+  level: 0,
+  conn: "solid",
+  visible: true
+}, {
+  id: "steer",
+  label: "Steering Committee",
+  level: 1,
+  conn: "solid",
+  visible: true
+}, {
+  id: "pmo",
+  label: "PMO Team",
+  level: 1,
+  conn: "none",
+  visible: true
+}, {
+  id: "bpc",
+  label: "Business Process Committee",
+  level: 2,
+  conn: "solid",
+  visible: true
+}, {
+  id: "ocm",
+  label: "OCM Committee",
+  level: 2,
+  conn: "solid",
+  visible: true
+}, {
+  id: "track",
+  label: "Track Leads",
+  level: 3,
+  conn: "solid",
+  visible: true
+}, {
+  id: "core",
+  label: "Core Users / Super Users",
+  level: 4,
+  conn: "solid",
+  visible: true
+}];
+let sid = 1;
+const s = (name, role, co, extra = {}) => mkP(role, INIT_MODULES[0], INIT_TRACKS[0], INIT_OCM[0], INIT_PMOAREAS[0], INIT_STEERFNS[0], {
+  id: "s" + sid++,
+  name,
+  company: co,
+  status: "Active",
+  ...extra
+});
+const SEED = {
+  meta:{name:"S/4HANA Implementation – Julphar",goLive:"",phase:"Explore"},
+  hNodes:DEFAULT_HNODES,
+  execL:[
+    s("Basel Ziyadeh","Executive Sponsor","Julphar",{title:"CEO",email:"basel.ziyadeh@julphar.net",dept:"Executive"}),
+  ],
+  steerL:[
+    s("Basel Ziyadeh","Chair","Julphar",{title:"CEO",email:"basel.ziyadeh@julphar.net",dept:"Executive",steerFn:"Executive Leadership",voting:"Yes",meetFreq:"Every meeting",decisionArea:"Programme direction & final approvals"}),
+    s("Khalid Malkawi","Business Unit Head","Julphar",{title:"CFO",email:"khalid.malkawi@julphar.net",dept:"Executive",steerFn:"Finance",voting:"Yes",meetFreq:"Every meeting"}),
+    s("Juergen Lauterbach","Business Unit Head","Julphar",{title:"Chief Corporate Dev & Strategy Officer",email:"juergen.lauterbach@julphar.net",dept:"Executive",steerFn:"Executive Leadership",voting:"Yes",meetFreq:"Every meeting"}),
+    s("Malik Metahri","Business Unit Head","Julphar",{title:"CTO",email:"malik.metahri@julphar.net",dept:"Executive",steerFn:"Executive Leadership",voting:"Yes",meetFreq:"Every meeting"}),
+    s("Gopakumar","Business Unit Head","Julphar",{title:"CHRO",email:"gopa.kumar@julphar.net",dept:"Executive",steerFn:"HR",voting:"Yes",meetFreq:"Every meeting"}),
+    s("Sergio Maccotte","SI Partner Rep","SAP",{title:"EVP SAP Middle East South",email:"sergio.maccotta@sap.com",dept:"Executive",steerFn:"External / Partner",voting:"No",meetFreq:"Every meeting"}),
+    s("Emile Seferian","SI Partner Rep","SAP",{title:"Director Strategic Industries",email:"emile.seferian@sap.com",dept:"Executive",steerFn:"External / Partner",voting:"No",meetFreq:"Every meeting",status:"On Leave"}),
+    s("Robert Churchyard","SI Partner Rep","IBM",{email:"Robert.Churchyard@ibm.com",dept:"Executive",steerFn:"External / Partner",voting:"No",meetFreq:"Every meeting"}),
+    s("Preetesh Gupta","SI Partner Rep","IBM",{email:"preetesh.gupta@ibm.com",dept:"Executive",steerFn:"External / Partner",voting:"No",meetFreq:"Every meeting"}),
+    s("Khaja Allauddin","Member","IBM",{email:"khaja.allauddin.mahmood@ibm.com",dept:"Executive",steerFn:"External / Partner",voting:"No",meetFreq:"Every meeting"}),
+  ],
+  pmoL:[
+    s("Srinivasa Narasimhaiah","PMO Manager","Julphar",{title:"IT Director",email:"srinivasa.narasimhaiah@julphar.net",dept:"IT",pmoArea:"Governance & Reporting"}),
+    s("Anoop Bhadran","PMO Analyst","Julphar",{title:"Sr Manager - ERP",email:"anoop@julphar.net",dept:"IT",pmoArea:"Planning & Scheduling"}),
+    s("Satya Brata","PMO Lead","Julphar",{title:"Sr. Manager - Project SAP / S4Hana",email:"satya.brata@julphar.net",dept:"Other",pmoArea:"Governance & Reporting"}),
+    s("Asif Manghi","Project Manager","SAP",{title:"SAP Project Manager",email:"asif.manghi@sap.com",dept:"Other",pmoArea:"Governance & Reporting"}),
+    s("Muhammad Adnan","Project Manager","SAP",{title:"SAP Project Manager",email:"muhammad.adnan@sap.com",dept:"Other",pmoArea:"Governance & Reporting"}),
+    s("Subho Banerjee","Program Manager","IBM",{title:"Project Manager",email:"bsubhomo@in.ibm.com",dept:"Other",pmoArea:"Planning & Scheduling"}),
+    s("Rajat Kumar Mohanty","Project Manager","IBM",{title:"Offshore Project Manager",email:"rajat.kumar.mohanty@ibm.com",dept:"Other",pmoArea:"Planning & Scheduling"}),
+  ],
+  bpcL:[
+    s("Khalid Malkawi","Business Process Owner","Julphar",{title:"BPO – Finance & Controlling",email:"khalid.malkawi@julphar.net",dept:"Finance",module:"Finance (FI/CO)"}),
+    s("Ahmed Alamleh","Module Lead","Julphar",{title:"Track Lead – Finance & Controlling",email:"ahmad.alamleh@julphar.net",dept:"Finance",module:"Finance (FI/CO)"}),
+    s("Hamdy El Noor","Business Process Owner","Julphar",{title:"BPO – Sales & Distribution / Logistics",email:"hamdy.elnoor@julphar.net",dept:"Sales Operations",module:"Sales (SD)"}),
+    s("Ahmad Sharan","Business Process Owner","Julphar",{title:"BPO – Supply Chain / Procurement / Warehouse",email:"ahmad.sharan@julphar.net",dept:"Supply Chain",module:"Supply Chain (PP/EWM)"}),
+    s("Sidali Leghlam","Business Process Owner","Julphar",{title:"BPO – Manufacturing / EAM / Quality",email:"sidali.leghlam@julphar.net",dept:"Operations",module:"Supply Chain (PP/EWM)"}),
+    s("Mohamed Elramsisy","Business Process Owner","Julphar",{title:"BPO – Quality Control / EAM / CSV",email:"mohamed.elramsisy@julphar.net",dept:"Operations (QA/QC)",module:"Supply Chain (PP/EWM)"}),
+    s("Ammar Shaker","Business Process Owner","Julphar",{title:"BPO – Enterprise Asset Management",email:"ammar@julphar.net",dept:"Operations (Maintenance)",module:"Supply Chain (PP/EWM)"}),
+    s("Gopakumar","Business Process Owner","Julphar",{title:"BPO – HR-PMGM & HR-T&A",email:"gopa.kumar@julphar.net",dept:"HR",module:"HR/Payroll (HCM)"}),
+    s("Bhuiyan Kamruzzaman","Business Process Owner","Julphar",{title:"BPO – R&D Formulation / CAPEX",email:"bhuiyan@julphar.net",dept:"R&D",module:"Integration (PI/PO)"}),
+    s("Nirmalya Majumjar","Business Analyst","IBM",{title:"Pharma MFG Lead",module:"Supply Chain (PP/EWM)"}),
+    s("Partha Thripathi","Business Analyst","IBM",{title:"SCM Lead",module:"Supply Chain (PP/EWM)"}),
+    s("Jyotilakshmi Malli","Business Analyst","IBM",{title:"Finance Lead",module:"Finance (FI/CO)"}),
+    s("Godavari S","Business Analyst","IBM",{title:"HR Lead",module:"HR/Payroll (HCM)"}),
+    s("Madhavi Lele","Business Analyst","IBM",{title:"CSV Lead",module:"Basis/Technical"}),
+    s("Sucheta","Business Analyst","IBM",{title:"Migration Lead",module:"Basis/Technical"}),
+    s("Ahmed Mohammed","Process Expert","SAP",{title:"Life Science / Pharma Industry Value Advisor",module:"Master Data (MDG)"}),
+    s("Kassandra Krause","Process Expert","SAP",{title:"SAP Life Science Expert",module:"Supply Chain (PP/EWM)"}),
+  ],
+  ocmL:[
+    s("Aghiles Mitiche","OCM Committee Member","Julphar",{title:"SR. MANAGER TECH OPS PERFORMANCE",email:"aghiles.mitiche@julphar.net",dept:"Operations",ocmArea:"Stakeholder Engagement",engLevel:"Champion"}),
+    s("Dana Shishani","OCM Committee Member","Julphar",{title:"Director, Human Capital & Organization Development",email:"dana.shishani@julphar.net",dept:"HR",ocmArea:"Communications",engLevel:"Champion"}),
+    s("Khalid Malkawi","Business Process Owner","Julphar",{title:"BPO – Finance & Controlling",email:"khalid.malkawi@julphar.net",dept:"Finance",ocmArea:"Stakeholder Engagement",engLevel:"Champion"}),
+    s("Ahmed Alamleh","Business Process Owner","Julphar",{title:"Track Lead – Finance & Controlling",email:"ahmad.alamleh@julphar.net",dept:"Finance",ocmArea:"Stakeholder Engagement",engLevel:"Champion"}),
+    s("Hamdy El Noor","Business Process Owner","Julphar",{title:"BPO – Sales & Distribution",email:"hamdy.elnoor@julphar.net",dept:"Sales Operations",ocmArea:"Stakeholder Engagement",engLevel:"Champion"}),
+    s("Ahmad Sharan","Business Process Owner","Julphar",{title:"BPO – Supply Chain",email:"ahmad.sharan@julphar.net",dept:"Supply Chain",ocmArea:"Stakeholder Engagement",engLevel:"Champion"}),
+    s("Sidali Leghlam","Business Process Owner","Julphar",{title:"BPO – Manufacturing / EAM",email:"sidali.leghlam@julphar.net",dept:"Operations",ocmArea:"Stakeholder Engagement",engLevel:"Champion"}),
+    s("Mohamed Elramsisy","Business Process Owner","Julphar",{title:"BPO – Quality Control",email:"mohamed.elramsisy@julphar.net",dept:"Operations (QA/QC)",ocmArea:"Stakeholder Engagement",engLevel:"Champion"}),
+    s("Ammar Shaker","Business Process Owner","Julphar",{title:"BPO – EAM",email:"ammar@julphar.net",dept:"Operations (Maintenance)",ocmArea:"Stakeholder Engagement",engLevel:"Champion"}),
+    s("Gopakumar","Business Process Owner","Julphar",{title:"BPO – HR",email:"gopa.kumar@julphar.net",dept:"HR",ocmArea:"HR & Culture",engLevel:"Champion"}),
+    s("Bhuiyan Kamruzzaman","Business Process Owner","Julphar",{title:"BPO – R&D",email:"bhuiyan@julphar.net",dept:"R&D",ocmArea:"Stakeholder Engagement",engLevel:"Champion"}),
+    s("Satya Brata","OCM Lead","Julphar",{title:"Sr. Manager - Project SAP / S4Hana",email:"satya.brata@julphar.net",dept:"IT",ocmArea:"Stakeholder Engagement",engLevel:"Champion"}),
+    s("Steven Caplan","OCM Lead","IBM",{title:"OCM Lead",email:"Steven.Caplan1@ibm.com",ocmArea:"Communications",engLevel:"Champion"}),
+    s("Muneeb Hussain","OCM Lead","IBM",{title:"OCM Lead",email:"muneeb.Hussain@in.ibm.com",ocmArea:"Training & Enablement",engLevel:"Champion"}),
+  ],
+  trackL:[
+    s("Ahmed Alamleh","Track Lead","Julphar",{title:"Sr. Financial Controller",email:"ahmad.alamleh@julphar.net",dept:"Finance",track:"Finance",notes:"Finance & Controlling / Record to Report / EAM / CAPEX"}),
+    s("Humair Abdul Rasheed","Track Lead","Julphar",{title:"Senior Manager - Treasury",email:"humair.rasheed@julphar.net",dept:"Finance",track:"Finance",notes:"Treasury & Cash Management"}),
+    s("Rana Darwish","Track Lead","Julphar",{title:"Sr. Manager - Supply Chain Excellence & Compliance",email:"rana.darwish@julphar.net",dept:"Supply Chain",track:"Supply Chain",notes:"Supply Chain Planning, Procurement & Inventory"}),
+    s("Aghiles Mitiche","Track Lead","Julphar",{title:"SR. MANAGER TECH OPS PERFORMANCE",email:"aghiles.mitiche@julphar.net",dept:"Technical Operations",track:"Supply Chain",notes:"Manufacturing, Enterprise Asset Management"}),
+    s("Rasha Ahmed","Track Lead","Julphar",{title:"HOD - MS & T Quality Assurance",email:"rasha.ahmed@julphar.net",dept:"Quality Assurance",track:"Supply Chain",notes:"Quality Control & Assurance, CSV"}),
+    s("Bhuiyan Kamruzzaman","Track Lead","Julphar",{title:"HOD - Research & Development",email:"bhuiyan@julphar.net",dept:"R&D",track:"Supply Chain",notes:"R&D, CAPEX"}),
+    s("Amer Momany","Track Lead","Julphar",{title:"Head - Commercial Excellence & Market Access",email:"amer.momany@julphar.net",dept:"Commercial",track:"Sales",notes:"Order To Cash"}),
+    s("Dana Shishani","Track Lead","Julphar",{title:"Director, Human Capital & Organization Development",email:"dana.shishani@julphar.net",dept:"HR",track:"HR",notes:"HR-PMGM"}),
+    s("Hajar Al Naqbi","Track Lead","Julphar",{title:"HR-T&A Lead",email:"hajar.alnaqbi@julphar.net",dept:"HR",track:"HR",notes:"HR-T&A"}),
+    s("Mohana Vamsi","Track Lead","Julphar",{title:"Manager - IT Operations",email:"mohana.vamsi@julphar.net",dept:"IT",track:"Technical",notes:"Technical"}),
+    s("Anoop Bhadran","Track Lead","Julphar",{title:"Sr. Manager - ERP",email:"anoop@julphar.net",dept:"IT",track:"Technical",notes:"Technical Application Track"}),
+    s("Afzal Pazha","Track Lead","Julphar",{title:"MANAGER - SAP (BASIS)",email:"afzal.pasha@julphar.net",dept:"IT",track:"Technical",notes:"Technical - BASIS"}),
+    s("Radhakrishna","Track Lead","Julphar",{title:"Sr. Specialist - Master Data (Cross Functional)",email:"radhakrishna.murthy@julphar.net",dept:"IT",track:"Master Data",notes:"Master Data (Cross Functional)"}),
+    s("Mohannad Heliel","Track Lead","Julphar",{title:"Manager - Warehouses",email:"mohannad.heliel@julphar.net",dept:"Logistics",track:"Sales",notes:"Order To Cash - Logistics"}),
+  ],
+  coreL:[
+    s("Muhallab Alsmadi","Super User","Julphar",{title:"Manager - FP&A",email:"muhallab.alsmadi@julphar.net",dept:"Finance",track:"Finance",module:"Finance (FI/CO)"}),
+    s("Anita Grace","Super User","Julphar",{title:"Manager - Expense Control & Sales",email:"anita@julphar.net",dept:"Finance",track:"Finance",module:"Finance (FI/CO)"}),
+    s("Hashem Al Bitar","Super User","Julphar",{title:"Internal Control & Risk Manager",email:"hashem.albitar@julphar.net",dept:"Finance",track:"Finance",module:"Finance (FI/CO)"}),
+    s("Mohammed Issa","Super User","Julphar",{title:"Team Leader - Accounting",email:"mohammed.issa@julphar.net",dept:"Finance",track:"Finance",module:"Finance (FI/CO)"}),
+    s("Nishanth Divakaran","Super User","Julphar",{title:"Sr. Manager Fin Operations & Collections",email:"nishanth.divakaran@julphar.net",dept:"Finance",track:"Finance",module:"Finance (FI/CO)"}),
+    s("Mustafa Saqr","Super User","Julphar",{title:"Manager - Costing",email:"mustafa.saqr@julphar.net",dept:"Finance",track:"Finance",module:"Finance (FI/CO)"}),
+    s("Noushad Pokkalath","Super User","Julphar",{title:"Team Leader - Finance",email:"noushad@julphar.net",dept:"Finance",track:"Finance",module:"Finance (FI/CO)"}),
+    s("Abdul Salam","Technical Consultant","Julphar",{title:"Manager - SAP Operations Finance & Sales",email:"salam@julphar.net",dept:"IT",track:"Finance",module:"Finance (FI/CO)"}),
+    s("Layth Amer","Super User","Julphar",{title:"Manager - Sales Operations",email:"layth@julphar.net",dept:"Sales Operations",track:"Sales",module:"Sales (SD)"}),
+    s("Berwen Naaso","Super User","Julphar",{title:"Manager - Sales Operations",email:"berwen.naaso@julphar.net",dept:"Sales Operations",track:"Sales",module:"Sales (SD)"}),
+    s("Fayas Palakkatt","Super User","Julphar",{title:"Sales Coordinator",email:"fayas.palakkatt@julphar.net",dept:"Shipping",track:"Sales",module:"Sales (SD)"}),
+    s("Sheena Benoy","Technical Consultant","Julphar",{title:"Specialist SAP Sales",email:"sheena@julphar.net",dept:"IT",track:"Sales",module:"Sales (SD)"}),
+    s("Jemy Boben","Super User","Julphar",{title:"Manager - Govt. Business",email:"jemy.boben@julphar.net",dept:"Sales Operations",track:"Sales",module:"Sales (SD)"}),
+    s("Mohamad Medhat","Super User","Julphar",{title:"Manager - PMO Strategy & Business Development",email:"mohamad.medhat@julphar.net",dept:"Strategy & Business Development",track:"Supply Chain",module:"SAP - PS"}),
+    s("Muhammed Muneeb","Super User","Julphar",{title:"Manager - Demand Planning",email:"muhammad.muneeb@julphar.net",dept:"Planning",track:"Supply Chain",module:"Supply Chain (PP/EWM)"}),
+    s("Zaid Alnajjar","Super User","Julphar",{title:"Sr. Manager - Supply Planning",email:"zaid.alnajjar@julphar.net",dept:"Planning",track:"Supply Chain",module:"Supply Chain (PP/EWM)"}),
+    s("Zaid Alshammary","Super User","Julphar",{title:"Team Leader - Planning",email:"zaid.alshammary@julphar.net",dept:"Planning",track:"Supply Chain",module:"Supply Chain (PP/EWM)"}),
+    s("Mohan Ramalingam","Technical Consultant","Julphar",{title:"Manager - Manufacturing IT",email:"mohan.ramalingam@julphar.net",dept:"IT",track:"Supply Chain",module:"Supply Chain (PP/EWM)"}),
+    s("Arvind Kollur","Technical Consultant","Julphar",{title:"Sr. Specialist SAP MM & EWM",email:"arvind.kollur@julphar.net",dept:"IT",track:"Procurement",module:"Procurement (MM)"}),
+    s("Omnia Yahia","Super User","Julphar",{title:"Manager - Strategic Sourcing",email:"omnia.yahia@julphar.net",dept:"Purchase",track:"Procurement",module:"Procurement (MM)"}),
+    s("Manjunatha Madgula","Super User","Julphar",{title:"Manager - Indirect Procurement",email:"manjunatha.madgula@julphar.net",dept:"Purchase",track:"Procurement",module:"Procurement (MM)"}),
+    s("Ramachandran Ramesh","Super User","Julphar",{title:"Team Leader - Direct Materials Warehousing",email:"ramachandran.ramesh@julphar.net",dept:"Logistics",track:"Procurement",module:"Procurement (MM)"}),
+    s("Sanjay Abraham","Super User","Julphar",{title:"Jr. Specialist Logistics",email:"sanjay.abraham@julphar.net",dept:"Logistics",track:"Procurement",module:"Procurement (MM)"}),
+    s("Saeed Qasem","Super User","Julphar",{title:"Team Leader - Distribution Centre (FG)",email:"saeed.qasem@julphar.net",dept:"Logistics",track:"Procurement",module:"Procurement (MM)"}),
+    s("Salma Farah","Super User","Julphar",{title:"Manager - Direct Procurement",email:"salma.farah@julphar.net",dept:"Purchase",track:"Procurement",module:"Procurement (MM)"}),
+    s("Sikander Kumar","Super User","Julphar",{title:"Manager - GMP Compliance",email:"sikander.kumar@julphar.net",dept:"Plant Admin",track:"Supply Chain",module:"Supply Chain (PP/EWM)"}),
+    s("Ahmed Ahmed","Super User","Julphar",{title:"Senior Manager - Quality Assurance",email:"ahmed.ahmed@julphar.net",dept:"Quality Assurance",track:"Supply Chain",module:"Supply Chain (PP/EWM)"}),
+    s("Ibrahim Ashraf","Super User","Julphar",{title:"Manager - Quality Control",email:"ibrahim.ashraf@julphar.net",dept:"Quality Control",track:"Supply Chain",module:"Supply Chain (PP/EWM)",status:"On Leave"}),
+    s("Ram Reddy","Super User","Julphar",{title:"Senior Manager - Quality Assurance",email:"ram.reddy@julphar.net",dept:"Quality Assurance",track:"Supply Chain",module:"Supply Chain (PP/EWM)"}),
+    s("Marwan Sabry","Super User","Julphar",{title:"Sr. Manager - Quality Management System",email:"marwan.sabry@julphar.net",dept:"Quality Assurance",track:"Supply Chain",module:"Supply Chain (PP/EWM)"}),
+    s("Magdy Yasser","Core Team Member","Julphar",{title:"Process Lead - Quality Culture",email:"magdy.yasser@julphar.net",dept:"JTC",track:"Supply Chain",module:"Supply Chain (PP/EWM)"}),
+    s("Mohamed Fathalla","Super User","Julphar",{title:"Process Lead - Quality Management System",email:"mohamed.fathalla@julphar.net",dept:"QA Compliance",track:"Supply Chain",module:"Supply Chain (PP/EWM)"}),
+    s("Ahmad Mohsen","Super User","Julphar",{title:"Team Leader - Batch Release",email:"ahmad.mohsen@julphar.net",dept:"Quality Assurance",track:"Supply Chain",module:"Supply Chain (PP/EWM)"}),
+    s("Ali Alaa","Super User","Julphar",{title:"Team Leader - Engineering & Maintenance",email:"ali.alaa@julphar.net",dept:"Engineering & Maintenance",track:"Supply Chain",module:"SAP - PM"}),
+    s("Jamal Saif","Super User","Julphar",{title:"Team Leader - Engineering & Maintenance",email:"jamal.saif@julphar.net",dept:"Engineering & Maintenance",track:"Supply Chain",module:"SAP - PM"}),
+    s("E. Suthakaran","Super User","Julphar",{title:"Specialist - Engineering & Maintenance",email:"engineering@julphar.net",dept:"Engineering & Maintenance",track:"Supply Chain",module:"SAP - PM"}),
+    s("Ahmed Gaber","Super User","Julphar",{title:"Senior Specialist - HVAC (Sterile)",email:"ahmed.gaber@julphar.net",dept:"Engineering & Maintenance",track:"Supply Chain",module:"SAP - PM"}),
+    s("Vinoth Natarajan","Super User","Julphar",{title:"Team Leader - Engineering & Maintenance",email:"vinoth.natarajan@julphar.net",dept:"Engineering & Maintenance",track:"Supply Chain",module:"SAP - PM"}),
+    s("Nagarajan Govindarajulu","Super User","Julphar",{title:"Senior Engineer - Maintenance",email:"nagarajan@julphar.net",dept:"Engineering & Maintenance",track:"Supply Chain",module:"SAP - PM"}),
+    s("Abhishek Kumar","Technical Consultant","Julphar",{title:"Sr. Manager - Quality MSAT",email:"abhishek.kumar@julphar.net",dept:"Quality Assurance",track:"Supply Chain",module:"SAP - PM"}),
+    s("Mahmoud Saleh","Technical Consultant","Julphar",{title:"Specialist SAP - PM",email:"mahmoud.mhanna@julphar.net",dept:"IT",track:"Supply Chain",module:"SAP - PM"}),
+    s("Fathima Muthair","Super User","Julphar",{title:"Jr. Specialist - Quality Assurance",email:"fatima.mutahir@julphar.net",dept:"Quality Assurance",track:"Supply Chain",module:"SAP - PM"}),
+    s("Prasad Durga","Technical Consultant","Julphar",{title:"Specialist SAP - PS",email:"prasad@julphar.net",dept:"IT",track:"Technical",module:"SAP - PS"}),
+    s("Neelima Ankarath","Super User","Julphar",{title:"Manager - Project Management",email:"neelima.ankarath@julphar.net",dept:"R&D",track:"Supply Chain",module:"SAP - PS"}),
+    s("Abdulrahman Mahdi","Super User","Julphar",{title:"Manager - CAPEX",email:"abdulrahman.mahdi@julphar.net",dept:"Finance",track:"Technical",module:"SAP - PS"}),
+    s("Sherilyn Belino","Core Team Member","Julphar",{title:"Sr. Research Analyst - R&D",email:"sherilyn.belino@julphar.net",dept:"R&D",track:"Supply Chain",module:"SAP - PS"}),
+    s("Sherif Baraka","Super User","Julphar",{title:"Specialist - PMO Strategy & Business Development",email:"sherif.baraka@julphar.net",dept:"Strategy & Business Development",track:"Supply Chain",module:"SAP - PS"}),
+    s("Halima Alnaqbi","Super User","Julphar",{title:"Sr. Manager - Facility Administration",email:"halima.alnaqbi@julphar.net",dept:"Projects",track:"Technical",module:"SAP - PS"}),
+    s("Suhyb Shakarnah","Super User","Julphar",{title:"HOD - Projects",email:"shakarnah@julphar.net",dept:"Projects",track:"Technical",module:"SAP - PS"}),
+    s("Abanoub Bekhit","Super User","Julphar",{title:"Specialist - Strategic Projects",email:"abanoub.saad@julphar.net",dept:"Strategy & Business Development",track:"Technical",module:"SAP - PS"}),
+    s("Kashif Kamal","Super User","Julphar",{title:"Manager - Learning And Development",email:"kashif.kamal@julphar.net",dept:"Talent & Org Development",track:"HR",module:"HR/Payroll (HCM)"}),
+    s("Afzal Pazha","Technical Consultant","Julphar",{title:"MANAGER - SAP (BASIS)",email:"afzal.pasha@julphar.net",dept:"IT",track:"Technical",module:"Basis/Technical"}),
+    s("Aditya Parmar","Technical Consultant","Julphar",{title:"Manager - SAP (ABAP)",email:"aditya.parmar@julphar.net",dept:"IT",track:"Technical",module:"Basis/Technical"}),
+    s("Mohammad Tanweer","Technical Consultant","Julphar",{title:"Manager Cloud Solutions and Integrations",email:"mohammad.tanweer@julphar.net",dept:"IT",track:"Technical",module:"Basis/Technical"}),
+    s("Vijayakumar Kuppusamy","Technical Consultant","Julphar",{title:"Manager - IT System & Security",email:"vijayakumar.kuppusamy@julphar.net",dept:"IT",track:"Technical",module:"Basis/Technical"}),
+    s("Radhakrishna","Technical Consultant","Julphar",{title:"Sr. Specialist SAP - Master Data",email:"radhakrishna.murthy@julphar.net",dept:"IT",track:"Master Data",module:"Master Data (MDG)"}),
+    s("Ahmed Rifai","Technical Consultant","Julphar",{title:"Sr. Specialist SAP - Master Data",email:"ahmed.rifai@julphar.net",dept:"IT",track:"Master Data",module:"Master Data (MDG)"}),
+    s("Vineeth Rajan","Super User","Julphar",{title:"TEAM LEADER - MASTER DATA MANAGEMENT",email:"vineeth.rajan@julphar.net",dept:"IT",track:"Master Data",module:"Master Data (MDG)"}),
+    s("Hashim Shaikh","Super User","Julphar",{title:"Team Lead - CSV",email:"hashim.shaikh@julphar.net",dept:"Quality Assurance",track:"Master Data",module:"Basis/Technical"}),
+    s("Arbaz Moinuddin","Super User","Julphar",{title:"Specialist CSV",email:"arbaz.moinuddin@julphar.net",dept:"Quality Assurance",track:"Master Data",module:"Basis/Technical"}),
+    s("Naveed Khurram","Technical Consultant","Julphar",{title:"Manager - SAP Operations QM",email:"naveed@julphar.net",dept:"IT",track:"Supply Chain",module:"Supply Chain (PP/EWM)"}),
+  ],
+  pmoMtgs:[],steerMtgs:[],bpcMtgs:[],ocmMtgs:[],trackMtgs:[],
+  projPlan:[],mdPlan:[],csvPlan:[],ocmPlan:[],projDelivs:[],csvDelivs:[],
+  lists:null
+};
+// ── Atoms ──────────────────────────────────────────────────
+function Av({
+  name,
+  size = 36
+}) {
+  const c = avS(name || "");
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: size,
+      height: size,
+      borderRadius: "50%",
+      background: c.bg,
+      color: c.color,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      fontWeight: 500,
+      fontSize: size * .33,
+      flexShrink: 0,
+      border: "1.5px solid " + c.color + "28"
+    }
+  }, ini(name || ""));
+}
+function Badge({
+  status
+}) {
+  const c = ST[status] || ST.TBD;
+  return /*#__PURE__*/React.createElement("span", {
+    style: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 4,
+      fontSize: 11,
+      fontWeight: 500,
+      background: c.bg,
+      color: c.color,
+      borderRadius: 20,
+      padding: "2px 8px"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      width: 5,
+      height: 5,
+      borderRadius: "50%",
+      background: c.dot,
+      flexShrink: 0
+    }
+  }), status);
+}
+function CoBadge({
+  company
+}) {
+  const c = CO[company] || CO.Other;
+  return /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      fontWeight: 500,
+      background: c.bg,
+      color: c.color,
+      borderRadius: 4,
+      padding: "1px 7px",
+      border: "0.5px solid " + c.border
+    }
+  }, company);
+}
+function Tag({
+  label,
+  bg,
+  color
+}) {
+  return /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      background: bg || "#F1EFE8",
+      color: color || "#444",
+      borderRadius: 4,
+      padding: "1px 7px"
+    }
+  }, label);
+}
+function SPill({
+  label,
+  val,
+  total,
+  color,
+  bg
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: bg,
+      borderRadius: 8,
+      padding: "5px 12px",
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 19,
+      fontWeight: 500,
+      color
+    }
+  }, val), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color,
+      fontWeight: 500
+    }
+  }, label), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: color + "99"
+    }
+  }, "of ", total)));
+}
+function VLine({
+  h = 24
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 1,
+      height: h,
+      background: "rgba(0,0,0,.22)",
+      margin: "0 auto"
+    }
+  });
+}
+function HBar({
+  w = 60
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 1,
+      width: w,
+      background: "rgba(0,0,0,.22)"
+    }
+  });
+}
+
+// ── Person Card ────────────────────────────────────────────
+function PCard({
+  p,
+  onEdit,
+  onDel,
+  accent,
+  accentBg,
+  extra
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#fff",
+      border: "0.5px solid rgba(0,0,0,.09)",
+      borderRadius: 10,
+      padding: "12px 14px",
+      display: "flex",
+      alignItems: "flex-start",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement(Av, {
+    name: p.name,
+    size: 36
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontWeight: 500,
+      fontSize: 13,
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap"
+    }
+  }, p.name || /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "#bbb"
+    }
+  }, "Unnamed")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "#5a5a5a",
+      marginTop: 1,
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap"
+    }
+  }, p.title || p.role), p.email && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#185FA5",
+      marginTop: 2,
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap"
+    }
+  }, p.email), p.phone && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginTop: 1
+    }
+  }, p.phone), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 6,
+      display: "flex",
+      gap: 5,
+      flexWrap: "wrap"
+    }
+  }, /*#__PURE__*/React.createElement(Badge, {
+    status: p.status
+  }), /*#__PURE__*/React.createElement(CoBadge, {
+    company: p.company || "Other"
+  }), extra)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 4,
+      flexShrink: 0
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => onEdit(p),
+    style: {
+      fontSize: 11,
+      padding: "2px 8px",
+      color: accent || "#185FA5",
+      background: accentBg || "#E6F1FB",
+      border: "none",
+      borderRadius: 4,
+      cursor: "pointer"
+    }
+  }, "Edit"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => onDel(p.id),
+    style: {
+      fontSize: 11,
+      padding: "2px 8px",
+      color: "#993C1D",
+      background: "#FAECE7",
+      border: "none",
+      borderRadius: 4,
+      cursor: "pointer"
+    }
+  }, "Del")));
+}
+
+// ── Filters ────────────────────────────────────────────────
+function CoFilter({
+  items,
+  filter,
+  setFilter
+}) {
+  if (!items.length) return null;
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 6,
+      flexWrap: "wrap",
+      marginBottom: 12
+    }
+  }, ["All", ...INIT_COMPANIES].map(c => {
+    const cnt = c === "All" ? items.length : items.filter(p => p.company === c).length;
+    if (c !== "All" && !cnt) return null;
+    const co = CO[c] || CO.Other;
+    const act = filter === c || c === "All" && !filter;
+    return /*#__PURE__*/React.createElement("button", {
+      key: c,
+      onClick: () => setFilter(c === "All" ? null : c === filter ? null : c),
+      style: {
+        fontSize: 11,
+        padding: "3px 10px",
+        borderRadius: 20,
+        background: act ? co.bg : "#fff",
+        color: act ? co.color : "#888",
+        border: "0.5px solid " + (act ? co.border : "rgba(0,0,0,.2)"),
+        fontWeight: act ? 500 : 400,
+        cursor: "pointer"
+      }
+    }, c, c !== "All" && /*#__PURE__*/React.createElement("span", {
+      style: {
+        opacity: .7
+      }
+    }, " (", cnt, ")"));
+  }));
+}
+function GFilter({
+  items,
+  keyFn,
+  labels,
+  accent,
+  filter,
+  setFilter
+}) {
+  if (!items.length) return null;
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 6,
+      flexWrap: "wrap",
+      marginBottom: 14
+    }
+  }, ["All", ...labels].map(l => {
+    const cnt = l === "All" ? items.length : items.filter(p => keyFn(p) === l).length;
+    if (l !== "All" && !cnt) return null;
+    const act = filter === l || l === "All" && !filter;
+    return /*#__PURE__*/React.createElement("button", {
+      key: l,
+      onClick: () => setFilter(l === "All" ? null : l === filter ? null : l),
+      style: {
+        fontSize: 11,
+        padding: "3px 10px",
+        borderRadius: 20,
+        background: act ? accent || "#185FA5" : "#fff",
+        color: act ? "#fff" : "#888",
+        border: "0.5px solid " + (act ? accent || "#185FA5" : "rgba(0,0,0,.2)"),
+        whiteSpace: "nowrap",
+        cursor: "pointer"
+      }
+    }, l === "All" ? "All" : l, " (", cnt, ")");
+  }));
+}
+function GroupedMembers({
+  items,
+  groupKey,
+  groupLabels,
+  coFilter,
+  grpFilter,
+  onEdit,
+  onDel,
+  accent,
+  accentBg,
+  extraFn
+}) {
+  const vis = items.filter(p => !coFilter || p.company === coFilter);
+  if (grpFilter) return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fill,minmax(265px,1fr))",
+      gap: 10
+    }
+  }, vis.filter(p => p[groupKey] === grpFilter).map(p => /*#__PURE__*/React.createElement(PCard, {
+    key: p.id,
+    p: p,
+    onEdit: onEdit,
+    onDel: onDel,
+    accent: accent,
+    accentBg: accentBg,
+    extra: extraFn && extraFn(p)
+  })));
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gap: 18
+    }
+  }, groupLabels.map(g => {
+    const ms = vis.filter(p => p[groupKey] === g);
+    if (!ms.length) return null;
+    return /*#__PURE__*/React.createElement("div", {
+      key: g
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        marginBottom: 10
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 11,
+        fontWeight: 500,
+        color: accent,
+        background: accentBg,
+        borderRadius: 4,
+        padding: "2px 10px"
+      }
+    }, g), /*#__PURE__*/React.createElement("div", {
+      style: {
+        flex: 1,
+        height: "0.5px",
+        background: "rgba(0,0,0,.2)"
+      }
+    }), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 11,
+        color: "#aaa"
+      }
+    }, ms.length, " member", ms.length > 1 ? "s" : "")), /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fill,minmax(265px,1fr))",
+        gap: 10
+      }
+    }, ms.map(p => /*#__PURE__*/React.createElement(PCard, {
+      key: p.id,
+      p: p,
+      onEdit: onEdit,
+      onDel: onDel,
+      accent: accent,
+      accentBg: accentBg,
+      extra: extraFn && extraFn(p)
+    }))));
+  }));
+}
+
+// ── Meeting Panel ──────────────────────────────────────────
+function MPanel({
+  title,
+  meetings,
+  setMeetings,
+  accent
+}) {
+  const upd = (i, k, v) => setMeetings(ms => ms.map((m, j) => j === i ? {
+    ...m,
+    [k]: v
+  } : m));
+  const rm = i => setMeetings(ms => ms.filter((_, j) => j !== i));
+  const add = () => setMeetings(ms => [...ms, mkM()]);
+  const done = meetings.filter(m => m.status === "Completed").length;
+  const sched = meetings.filter(m => m.status === "Scheduled").length;
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 28
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 10,
+      marginBottom: 12,
+      flexWrap: "wrap"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      height: "0.5px",
+      background: "rgba(0,0,0,.2)"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 12,
+      fontWeight: 500,
+      color: accent || "#185FA5",
+      background: "#fff",
+      padding: "2px 12px",
+      borderRadius: 20,
+      border: "0.5px solid " + (accent || "#185FA5") + "55",
+      whiteSpace: "nowrap"
+    }
+  }, title), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      height: "0.5px",
+      background: "rgba(0,0,0,.2)"
+    }
+  }), sched > 0 && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      background: "#E6F1FB",
+      color: "#0C447C",
+      borderRadius: 4,
+      padding: "1px 8px"
+    }
+  }, sched, " scheduled"), done > 0 && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      background: "#E1F5EE",
+      color: "#085041",
+      borderRadius: 4,
+      padding: "1px 8px"
+    }
+  }, done, " completed"), /*#__PURE__*/React.createElement("button", {
+    onClick: add,
+    style: {
+      background: accent || "#185FA5",
+      color: "#fff",
+      border: "none",
+      fontSize: 12,
+      padding: "4px 12px",
+      borderRadius: 6,
+      cursor: "pointer",
+      whiteSpace: "nowrap"
+    }
+  }, "+ Add meeting")), !meetings.length && /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "center",
+      padding: 16,
+      color: "#aaa",
+      background: "#f5f4f0",
+      borderRadius: 8,
+      fontSize: 13
+    }
+  }, "No meetings yet."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gap: 8
+    }
+  }, meetings.map((m, i) => {
+    const sc = MS[m.status] || MS.Scheduled;
+    return /*#__PURE__*/React.createElement("div", {
+      key: m.id,
+      style: {
+        background: "#fff",
+        border: "0.5px solid rgba(0,0,0,.09)",
+        borderRadius: 8,
+        padding: "10px 14px",
+        display: "grid",
+        gap: 8
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: 8,
+        flexWrap: "wrap",
+        alignItems: "flex-end"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        minWidth: 130
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 10,
+        color: "#aaa",
+        marginBottom: 2
+      }
+    }, "DATE"), /*#__PURE__*/React.createElement("input", {
+      type: "date",
+      value: m.date,
+      onChange: e => upd(i, "date", e.target.value),
+      style: {
+        fontSize: 12
+      }
+    })), /*#__PURE__*/React.createElement("div", {
+      style: {
+        minWidth: 100
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 10,
+        color: "#aaa",
+        marginBottom: 2
+      }
+    }, "TIME"), /*#__PURE__*/React.createElement("input", {
+      type: "time",
+      value: m.time,
+      onChange: e => upd(i, "time", e.target.value),
+      style: {
+        fontSize: 12
+      }
+    })), /*#__PURE__*/React.createElement("div", {
+      style: {
+        flex: 1,
+        minWidth: 180
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 10,
+        color: "#aaa",
+        marginBottom: 2
+      }
+    }, "AGENDA"), /*#__PURE__*/React.createElement("input", {
+      value: m.agenda,
+      onChange: e => upd(i, "agenda", e.target.value),
+      placeholder: "Key agenda items\u2026",
+      style: {
+        fontSize: 12
+      }
+    })), /*#__PURE__*/React.createElement("div", {
+      style: {
+        minWidth: 140
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 10,
+        color: "#aaa",
+        marginBottom: 2
+      }
+    }, "STATUS"), /*#__PURE__*/React.createElement("select", {
+      value: m.status,
+      onChange: e => upd(i, "status", e.target.value),
+      style: {
+        fontSize: 12,
+        width: "100%",
+        background: sc.bg,
+        color: sc.color,
+        fontWeight: 500
+      }
+    }, MTG_STATUSES.map(t => /*#__PURE__*/React.createElement("option", {
+      key: t
+    }, t)))), /*#__PURE__*/React.createElement("button", {
+      onClick: () => rm(i),
+      style: {
+        fontSize: 11,
+        padding: "2px 8px",
+        color: "#993C1D",
+        background: "#FAECE7",
+        border: "none",
+        borderRadius: 4,
+        cursor: "pointer",
+        alignSelf: "flex-end"
+      }
+    }, "\u2715")), /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: 8,
+        flexWrap: "wrap"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        minWidth: 120
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 10,
+        color: "#aaa",
+        marginBottom: 2
+      }
+    }, "TYPE"), /*#__PURE__*/React.createElement("select", {
+      value: m.type,
+      onChange: e => upd(i, "type", e.target.value),
+      style: {
+        fontSize: 12,
+        width: "100%"
+      }
+    }, MTG_TYPES.map(t => /*#__PURE__*/React.createElement("option", {
+      key: t
+    }, t)))), /*#__PURE__*/React.createElement("div", {
+      style: {
+        flex: 1,
+        minWidth: 150
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 10,
+        color: "#aaa",
+        marginBottom: 2
+      }
+    }, "VENUE / LINK"), /*#__PURE__*/React.createElement("input", {
+      value: m.venue,
+      onChange: e => upd(i, "venue", e.target.value),
+      placeholder: "Room or Teams link",
+      style: {
+        fontSize: 12
+      }
+    })), /*#__PURE__*/React.createElement("div", {
+      style: {
+        flex: 1,
+        minWidth: 150
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 10,
+        color: "#aaa",
+        marginBottom: 2
+      }
+    }, "MINUTES LINK"), /*#__PURE__*/React.createElement("input", {
+      value: m.minutesLink,
+      onChange: e => upd(i, "minutesLink", e.target.value),
+      placeholder: "SharePoint / URL",
+      style: {
+        fontSize: 12
+      }
+    }))));
+  })));
+}
+
+// ── List Manager ───────────────────────────────────────────
+function ListManager({
+  lists,
+  updateList,
+  accent,
+  tabLists
+}) {
+  const [newVals, setNewVals] = useState({});
+  const [editVals, setEditVals] = useState({});
+  const add = key => {
+    const v = (newVals[key] || "").trim();
+    if (!v) return;
+    updateList(key, [...lists[key], v]);
+    setNewVals(n => ({
+      ...n,
+      [key]: ""
+    }));
+  };
+  const remove = (key, idx) => updateList(key, lists[key].filter((_, i) => i !== idx));
+  const startEdit = (key, idx, val) => setEditVals(e => ({
+    ...e,
+    [key + "_" + idx]: val
+  }));
+  const commitEdit = (key, idx) => {
+    const v = (editVals[key + "_" + idx] || "").trim();
+    if (v) {
+      const a = [...lists[key]];
+      a[idx] = v;
+      updateList(key, a);
+    }
+    setEditVals(e => {
+      const n = {
+        ...e
+      };
+      delete n[key + "_" + idx];
+      return n;
+    });
+  };
+  const moveUp = (key, idx) => {
+    if (idx === 0) return;
+    const a = [...lists[key]];
+    [a[idx - 1], a[idx]] = [a[idx], a[idx - 1]];
+    updateList(key, a);
+  };
+  const moveDown = (key, idx) => {
+    const a = lists[key];
+    if (idx === a.length - 1) return;
+    const n = [...a];
+    [n[idx], n[idx + 1]] = [n[idx + 1], n[idx]];
+    updateList(key, n);
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#f5f4f0",
+      borderRadius: 10,
+      padding: "14px 16px",
+      marginBottom: 20,
+      border: "0.5px solid rgba(0,0,0,.09)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      fontWeight: 500,
+      color: "#888",
+      marginBottom: 14
+    }
+  }, "MANAGE DROPDOWN LISTS \u2014 double-click to edit, \u2191\u2193 reorder, \u2715 remove, type + Add to insert"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))",
+      gap: 12
+    }
+  }, tabLists.map(({
+    key,
+    label
+  }) => /*#__PURE__*/React.createElement("div", {
+    key: key,
+    style: {
+      background: "#fff",
+      borderRadius: 8,
+      border: "0.5px solid rgba(0,0,0,.09)",
+      padding: "10px 12px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      fontWeight: 500,
+      color: accent || "#185FA5",
+      marginBottom: 8,
+      borderBottom: "0.5px solid rgba(0,0,0,.07)",
+      paddingBottom: 6
+    }
+  }, label, " ", /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "#aaa",
+      fontWeight: 400
+    }
+  }, "(", lists[key].length, ")")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gap: 3,
+      maxHeight: 190,
+      overflowY: "auto"
+    }
+  }, lists[key].map((item, idx) => {
+    const ek = key + "_" + idx;
+    const isE = ek in editVals;
+    return /*#__PURE__*/React.createElement("div", {
+      key: idx,
+      style: {
+        display: "flex",
+        alignItems: "center",
+        gap: 3
+      }
+    }, isE ? /*#__PURE__*/React.createElement("input", {
+      value: editVals[ek],
+      onChange: e => setEditVals(v => ({
+        ...v,
+        [ek]: e.target.value
+      })),
+      onBlur: () => commitEdit(key, idx),
+      onKeyDown: e => {
+        if (e.key === "Enter") commitEdit(key, idx);
+        if (e.key === "Escape") setEditVals(v => {
+          const n = {
+            ...v
+          };
+          delete n[ek];
+          return n;
+        });
+      },
+      style: {
+        flex: 1,
+        fontSize: 12,
+        padding: "2px 6px"
+      },
+      autoFocus: true
+    }) : /*#__PURE__*/React.createElement("span", {
+      onDoubleClick: () => startEdit(key, idx, item),
+      style: {
+        flex: 1,
+        fontSize: 12,
+        padding: "2px 4px",
+        cursor: "text",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap"
+      },
+      title: "Double-click: " + item
+    }, item), /*#__PURE__*/React.createElement("button", {
+      onClick: () => moveUp(key, idx),
+      style: {
+        fontSize: 10,
+        padding: "1px 4px",
+        border: "0.5px solid rgba(0,0,0,.15)",
+        background: "none",
+        cursor: "pointer",
+        minWidth: 20,
+        borderRadius: 3
+      }
+    }, "\u2191"), /*#__PURE__*/React.createElement("button", {
+      onClick: () => moveDown(key, idx),
+      style: {
+        fontSize: 10,
+        padding: "1px 4px",
+        border: "0.5px solid rgba(0,0,0,.15)",
+        background: "none",
+        cursor: "pointer",
+        minWidth: 20,
+        borderRadius: 3
+      }
+    }, "\u2193"), /*#__PURE__*/React.createElement("button", {
+      onClick: () => remove(key, idx),
+      style: {
+        fontSize: 10,
+        padding: "1px 5px",
+        color: "#993C1D",
+        background: "#FAECE7",
+        border: "none",
+        cursor: "pointer",
+        borderRadius: 3
+      }
+    }, "\u2715"));
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 5,
+      marginTop: 7,
+      borderTop: "0.5px solid rgba(0,0,0,.07)",
+      paddingTop: 7
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    value: newVals[key] || "",
+    onChange: e => setNewVals(n => ({
+      ...n,
+      [key]: e.target.value
+    })),
+    placeholder: "Add " + label.toLowerCase().replace(/s$/, ""),
+    onKeyDown: e => e.key === "Enter" && add(key),
+    style: {
+      flex: 1,
+      fontSize: 12,
+      padding: "3px 7px"
+    }
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: () => add(key),
+    style: {
+      fontSize: 11,
+      padding: "3px 9px",
+      background: accent || "#185FA5",
+      color: "#fff",
+      border: "none",
+      borderRadius: 4,
+      cursor: "pointer"
+    }
+  }, "Add"))))));
+}
+
+// ── Plan Tab ───────────────────────────────────────────────
+function PlanTab({
+  title,
+  data,
+  setData,
+  accent,
+  icon
+}) {
+  const [filter, setFilter] = useState("All");
+  const uploadExcel = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const wb = XLSX.read(ev.target.result, {
+          type: "array"
+        });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, {
+          defval: ""
+        });
+        setData(rows.map(r => ({
+          ...r,
+          _id: uid(),
+          _status: "Not Started",
+          _notes: ""
+        })));
+      } catch (err) {
+        alert("Could not read file: " + err.message);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+    e.target.value = "";
+  };
+  const upd = (id, k, v) => setData(rows => rows.map(r => r._id === id ? {
+    ...r,
+    [k]: v
+  } : r));
+  const headers = data.length ? Object.keys(data[0]).filter(k => !k.startsWith("_")) : [];
+  const counts = PLAN_STATUSES.reduce((a, s) => ({
+    ...a,
+    [s]: data.filter(r => r._status === s).length
+  }), {});
+  const visible = filter === "All" ? data : data.filter(r => r._status === filter);
+  const thStyle = {
+    padding: "8px 10px",
+    textAlign: "left",
+    fontWeight: 500,
+    color: "#888",
+    fontSize: 11,
+    whiteSpace: "nowrap",
+    border: "0.5px solid rgba(0,0,0,.09)",
+    background: "#f5f4f0"
+  };
+  const tdStyle = {
+    padding: "6px 8px",
+    border: "0.5px solid rgba(0,0,0,.06)",
+    verticalAlign: "middle",
+    fontSize: 12
+  };
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      marginBottom: 16,
+      flexWrap: "wrap",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "#5a5a5a",
+      maxWidth: 560
+    }
+  }, "Upload your ", title, " Excel file. All tasks load automatically \u2014 update the status of each item as the project progresses."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      flexShrink: 0
+    }
+  }, data.length > 0 && /*#__PURE__*/React.createElement("button", {
+    onClick: () => setData([]),
+    style: {
+      fontSize: 11,
+      padding: "3px 10px",
+      background: "#FAECE7",
+      color: "#993C1D",
+      border: "0.5px solid #F5C4B3",
+      borderRadius: 6,
+      cursor: "pointer"
+    }
+  }, "\u2715 Clear"), /*#__PURE__*/React.createElement("label", {
+    style: {
+      fontSize: 12,
+      padding: "5px 14px",
+      background: accent,
+      color: "#fff",
+      borderRadius: 6,
+      cursor: "pointer",
+      border: "none"
+    }
+  }, "\u2B06 Upload Excel", /*#__PURE__*/React.createElement("input", {
+    type: "file",
+    accept: ".xlsx,.xls,.csv",
+    onChange: uploadExcel,
+    style: {
+      display: "none"
+    }
+  })))), data.length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "center",
+      padding: "60px 20px",
+      color: "#aaa",
+      background: "#f5f4f0",
+      borderRadius: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 40,
+      marginBottom: 12
+    }
+  }, icon || "📋"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 14,
+      fontWeight: 500,
+      marginBottom: 6,
+      color: "#888"
+    }
+  }, "No plan loaded yet"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      marginBottom: 4
+    }
+  }, "Click ", /*#__PURE__*/React.createElement("strong", null, "Upload Excel"), " to load your ", title), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#bbb"
+    }
+  }, "First row should be column headers \xB7 Supports .xlsx, .xls, .csv")), data.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      flexWrap: "wrap",
+      marginBottom: 14,
+      alignItems: "center"
+    }
+  }, ["All", ...PLAN_STATUSES].map(st => {
+    const cnt = st === "All" ? data.length : counts[st];
+    if (cnt === 0 && st !== "All") return null;
+    const sc = PS[st] || {
+      bg: "#f5f4f0",
+      color: "#888"
+    };
+    const act = filter === st;
+    return /*#__PURE__*/React.createElement("button", {
+      key: st,
+      onClick: () => setFilter(st),
+      style: {
+        fontSize: 11,
+        padding: "3px 12px",
+        borderRadius: 20,
+        background: act ? st === "All" ? accent : sc.bg : "#fff",
+        color: act ? st === "All" ? "#fff" : sc.color : "#888",
+        border: "0.5px solid " + (act ? st === "All" ? accent : sc.color + "60" : "rgba(0,0,0,.2)"),
+        fontWeight: act ? 500 : 400,
+        cursor: "pointer"
+      }
+    }, st, " (", st === "All" ? data.length : cnt, ")");
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      color: "#aaa",
+      marginLeft: "auto"
+    }
+  }, data.filter(r => r._status === "Completed").length, " of ", data.length, " completed")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      overflowX: "auto",
+      borderRadius: 8,
+      border: "0.5px solid rgba(0,0,0,.09)"
+    }
+  }, /*#__PURE__*/React.createElement("table", {
+    style: {
+      width: "100%",
+      borderCollapse: "collapse",
+      fontSize: 12
+    }
+  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", {
+    style: {
+      ...thStyle,
+      minWidth: 130
+    }
+  }, "Confirmation Status"), headers.map(h => /*#__PURE__*/React.createElement("th", {
+    key: h,
+    style: thStyle
+  }, h)), /*#__PURE__*/React.createElement("th", {
+    style: {
+      ...thStyle,
+      minWidth: 160
+    }
+  }, "Notes"))), /*#__PURE__*/React.createElement("tbody", null, visible.map((row, i) => {
+    const sc = PS[row._status] || PS["Not Started"];
+    return /*#__PURE__*/React.createElement("tr", {
+      key: row._id,
+      style: {
+        background: i % 2 === 0 ? "#fff" : "#fafafa"
+      }
+    }, /*#__PURE__*/React.createElement("td", {
+      style: {
+        ...tdStyle
+      }
+    }, /*#__PURE__*/React.createElement("select", {
+      value: row._status,
+      onChange: e => upd(row._id, "_status", e.target.value),
+      style: {
+        fontSize: 11,
+        padding: "3px 8px",
+        background: sc.bg,
+        color: sc.color,
+        fontWeight: 500,
+        border: "0.5px solid " + sc.color + "60",
+        borderRadius: 4,
+        width: "100%",
+        cursor: "pointer"
+      }
+    }, PLAN_STATUSES.map(st => /*#__PURE__*/React.createElement("option", {
+      key: st
+    }, st)))), headers.map(h => /*#__PURE__*/React.createElement("td", {
+      key: h,
+      style: {
+        ...tdStyle,
+        maxWidth: 220,
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap"
+      },
+      title: String(row[h] || "")
+    }, String(row[h] || ""))), /*#__PURE__*/React.createElement("td", {
+      style: tdStyle
+    }, /*#__PURE__*/React.createElement("input", {
+      value: row._notes || "",
+      onChange: e => upd(row._id, "_notes", e.target.value),
+      placeholder: "Add note\u2026",
+      style: {
+        fontSize: 11,
+        padding: "2px 6px",
+        width: "100%"
+      }
+    })));
+  })))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 10,
+      display: "flex",
+      gap: 16,
+      flexWrap: "wrap"
+    }
+  }, PLAN_STATUSES.map(st => {
+    const n = counts[st];
+    if (!n) return null;
+    const sc = PS[st];
+    return /*#__PURE__*/React.createElement("span", {
+      key: st,
+      style: {
+        fontSize: 11,
+        background: sc.bg,
+        color: sc.color,
+        borderRadius: 4,
+        padding: "2px 8px",
+        fontWeight: 500
+      }
+    }, st, ": ", n);
+  }))));
+}
+
+// ── Deliverables Tab ───────────────────────────────────────
+function DeliverablesTab({
+  title,
+  data,
+  setData,
+  accent,
+  icon
+}) {
+  const uploadExcel = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const wb = XLSX.read(ev.target.result, {
+          type: "array"
+        });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, {
+          defval: ""
+        });
+        setData(rows.map(r => ({
+          ...r,
+          _id: uid(),
+          _received: false,
+          _receiptDate: "",
+          _receiptNotes: ""
+        })));
+      } catch (err) {
+        alert("Could not read file: " + err.message);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+    e.target.value = "";
+  };
+  const upd = (id, k, v) => setData(rows => rows.map(r => r._id === id ? {
+    ...r,
+    [k]: v
+  } : r));
+  const headers = data.length ? Object.keys(data[0]).filter(k => !k.startsWith("_")) : [];
+  const recvd = data.filter(r => r._received).length;
+  const pending = data.length - recvd;
+  const thStyle = {
+    padding: "8px 10px",
+    textAlign: "left",
+    fontWeight: 500,
+    color: "#888",
+    fontSize: 11,
+    whiteSpace: "nowrap",
+    border: "0.5px solid rgba(0,0,0,.09)",
+    background: "#f5f4f0"
+  };
+  const tdStyle = {
+    padding: "6px 8px",
+    border: "0.5px solid rgba(0,0,0,.06)",
+    verticalAlign: "middle",
+    fontSize: 12
+  };
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      marginBottom: 16,
+      flexWrap: "wrap",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "#5a5a5a",
+      maxWidth: 560
+    }
+  }, "Upload your ", title, " Excel file. Confirm receipt and capture receipt dates as deliverables are received."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      flexShrink: 0
+    }
+  }, data.length > 0 && /*#__PURE__*/React.createElement("button", {
+    onClick: () => setData([]),
+    style: {
+      fontSize: 11,
+      padding: "3px 10px",
+      background: "#FAECE7",
+      color: "#993C1D",
+      border: "0.5px solid #F5C4B3",
+      borderRadius: 6,
+      cursor: "pointer"
+    }
+  }, "\u2715 Clear"), /*#__PURE__*/React.createElement("label", {
+    style: {
+      fontSize: 12,
+      padding: "5px 14px",
+      background: accent,
+      color: "#fff",
+      borderRadius: 6,
+      cursor: "pointer",
+      border: "none"
+    }
+  }, "\u2B06 Upload Excel", /*#__PURE__*/React.createElement("input", {
+    type: "file",
+    accept: ".xlsx,.xls,.csv",
+    onChange: uploadExcel,
+    style: {
+      display: "none"
+    }
+  })))), data.length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "center",
+      padding: "60px 20px",
+      color: "#aaa",
+      background: "#f5f4f0",
+      borderRadius: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 40,
+      marginBottom: 12
+    }
+  }, icon || "📦"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 14,
+      fontWeight: 500,
+      marginBottom: 6,
+      color: "#888"
+    }
+  }, "No deliverables loaded yet"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      marginBottom: 4
+    }
+  }, "Click ", /*#__PURE__*/React.createElement("strong", null, "Upload Excel"), " to load your ", title), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#bbb"
+    }
+  }, "First row should be column headers \xB7 Supports .xlsx, .xls, .csv")), data.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 10,
+      marginBottom: 16,
+      flexWrap: "wrap"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#E1F5EE",
+      borderRadius: 8,
+      padding: "6px 14px",
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 18,
+      fontWeight: 500,
+      color: "#085041"
+    }
+  }, recvd), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#085041",
+      fontWeight: 500
+    }
+  }, "Received"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: "#085041aa"
+    }
+  }, "confirmed"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#FAEEDA",
+      borderRadius: 8,
+      padding: "6px 14px",
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 18,
+      fontWeight: 500,
+      color: "#633806"
+    }
+  }, pending), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#633806",
+      fontWeight: 500
+    }
+  }, "Pending"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: "#633806aa"
+    }
+  }, "awaiting"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#F1EFE8",
+      borderRadius: 8,
+      padding: "6px 14px",
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 18,
+      fontWeight: 500,
+      color: "#444"
+    }
+  }, data.length), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#444",
+      fontWeight: 500
+    }
+  }, "Total"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: "#44444199"
+    }
+  }, "deliverables"))), data.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#EEEDFE",
+      borderRadius: 8,
+      padding: "6px 14px",
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 18,
+      fontWeight: 500,
+      color: "#533AB7"
+    }
+  }, Math.round(recvd / data.length * 100), "%"), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#533AB7",
+      fontWeight: 500
+    }
+  }, "Complete"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: "#533AB799"
+    }
+  }, "of total")))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      overflowX: "auto",
+      borderRadius: 8,
+      border: "0.5px solid rgba(0,0,0,.09)"
+    }
+  }, /*#__PURE__*/React.createElement("table", {
+    style: {
+      width: "100%",
+      borderCollapse: "collapse",
+      fontSize: 12
+    }
+  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", {
+    style: {
+      ...thStyle,
+      minWidth: 110,
+      textAlign: "center"
+    }
+  }, "Receipt Confirmed"), /*#__PURE__*/React.createElement("th", {
+    style: {
+      ...thStyle,
+      minWidth: 130
+    }
+  }, "Receipt Date"), headers.map(h => /*#__PURE__*/React.createElement("th", {
+    key: h,
+    style: thStyle
+  }, h)), /*#__PURE__*/React.createElement("th", {
+    style: {
+      ...thStyle,
+      minWidth: 160
+    }
+  }, "Notes"))), /*#__PURE__*/React.createElement("tbody", null, data.map((row, i) => /*#__PURE__*/React.createElement("tr", {
+    key: row._id,
+    style: {
+      background: row._received ? "#f0fbf5" : i % 2 === 0 ? "#fff" : "#fafafa"
+    }
+  }, /*#__PURE__*/React.createElement("td", {
+    style: {
+      ...tdStyle,
+      textAlign: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 6,
+      justifyContent: "center"
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "checkbox",
+    checked: row._received,
+    onChange: e => upd(row._id, "_received", e.target.checked),
+    style: {
+      width: 16,
+      height: 16,
+      cursor: "pointer"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      color: row._received ? "#085041" : "#aaa",
+      fontWeight: row._received ? 500 : 400
+    }
+  }, row._received ? "✓ Yes" : "Pending"))), /*#__PURE__*/React.createElement("td", {
+    style: tdStyle
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "date",
+    value: row._receiptDate || "",
+    onChange: e => upd(row._id, "_receiptDate", e.target.value),
+    disabled: !row._received,
+    style: {
+      fontSize: 11,
+      padding: "2px 6px",
+      width: "auto",
+      minWidth: 120,
+      opacity: row._received ? 1 : 0.4
+    }
+  })), headers.map(h => /*#__PURE__*/React.createElement("td", {
+    key: h,
+    style: {
+      ...tdStyle,
+      maxWidth: 220,
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap"
+    },
+    title: String(row[h] || "")
+  }, String(row[h] || ""))), /*#__PURE__*/React.createElement("td", {
+    style: tdStyle
+  }, /*#__PURE__*/React.createElement("input", {
+    value: row._receiptNotes || "",
+    onChange: e => upd(row._id, "_receiptNotes", e.target.value),
+    placeholder: "Notes\u2026",
+    style: {
+      fontSize: 11,
+      padding: "2px 6px",
+      width: "100%"
+    }
+  })))))))));
+}
+
+// ── Edit Modal ─────────────────────────────────────────────
+function Modal({
+  person,
+  onSave,
+  onClose,
+  roleOpts,
+  showModule,
+  showTrack,
+  showOCM,
+  showSteer,
+  showPMO,
+  accent,
+  L
+}) {
+  const [f, sf] = useState({
+    ...person
+  });
+  const sv = (k, v) => sf(p => ({
+    ...p,
+    [k]: v
+  }));
+  const ac = accent || "#185FA5";
+  const co = CO[f.company] || CO.Other;
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "fixed",
+      inset: 0,
+      background: "rgba(0,0,0,.38)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      zIndex: 1000
+    },
+    onClick: onClose
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#fff",
+      borderRadius: 14,
+      padding: "1.5rem",
+      width: 520,
+      maxWidth: "96vw",
+      maxHeight: "90vh",
+      overflowY: "auto",
+      boxShadow: "0 4px 32px rgba(0,0,0,.2)"
+    },
+    onClick: e => e.stopPropagation()
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 16
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontWeight: 500,
+      fontSize: 15
+    }
+  }, "Edit Member"), /*#__PURE__*/React.createElement("button", {
+    onClick: onClose,
+    style: {
+      background: "none",
+      border: "none",
+      fontSize: 18,
+      color: "#999",
+      cursor: "pointer"
+    }
+  }, "\u2715")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gap: 10,
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "Full Name"), /*#__PURE__*/React.createElement("input", {
+    value: f.name || "",
+    onChange: e => sv("name", e.target.value),
+    placeholder: "Full Name"
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "Title / Position"), /*#__PURE__*/React.createElement("input", {
+    value: f.title || "",
+    onChange: e => sv("title", e.target.value),
+    placeholder: "Title"
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "Email"), /*#__PURE__*/React.createElement("input", {
+    type: "email",
+    value: f.email || "",
+    onChange: e => sv("email", e.target.value),
+    placeholder: "Email"
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "Phone"), /*#__PURE__*/React.createElement("input", {
+    type: "tel",
+    value: f.phone || "",
+    onChange: e => sv("phone", e.target.value),
+    placeholder: "Phone"
+  }))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "Company / Affiliation"), /*#__PURE__*/React.createElement("select", {
+    value: f.company || "Julphar",
+    onChange: e => sv("company", e.target.value),
+    style: {
+      width: "100%",
+      background: co.bg,
+      color: co.color,
+      fontWeight: 500,
+      border: "0.5px solid " + co.border
+    }
+  }, L.companies.map(c => /*#__PURE__*/React.createElement("option", {
+    key: c
+  }, c)))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "Role"), /*#__PURE__*/React.createElement("select", {
+    value: f.role || roleOpts[0],
+    onChange: e => sv("role", e.target.value),
+    style: {
+      width: "100%"
+    }
+  }, roleOpts.map(r => /*#__PURE__*/React.createElement("option", {
+    key: r
+  }, r)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "Status"), /*#__PURE__*/React.createElement("select", {
+    value: f.status || "TBD",
+    onChange: e => sv("status", e.target.value),
+    style: {
+      width: "100%"
+    }
+  }, L.statuses.map(x => /*#__PURE__*/React.createElement("option", {
+    key: x
+  }, x))))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "Department"), /*#__PURE__*/React.createElement("select", {
+    value: f.dept || L.depts[0],
+    onChange: e => sv("dept", e.target.value),
+    style: {
+      width: "100%"
+    }
+  }, L.depts.map(d => /*#__PURE__*/React.createElement("option", {
+    key: d
+  }, d)))), showModule && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "SAP Module"), /*#__PURE__*/React.createElement("select", {
+    value: f.module || L.modules[0],
+    onChange: e => sv("module", e.target.value),
+    style: {
+      width: "100%"
+    }
+  }, L.modules.map(m => /*#__PURE__*/React.createElement("option", {
+    key: m
+  }, m)))), showTrack && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "Track"), /*#__PURE__*/React.createElement("select", {
+    value: f.track || L.tracks[0],
+    onChange: e => sv("track", e.target.value),
+    style: {
+      width: "100%"
+    }
+  }, L.tracks.map(t => /*#__PURE__*/React.createElement("option", {
+    key: t
+  }, t)))), showOCM && /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "OCM Area"), /*#__PURE__*/React.createElement("select", {
+    value: f.ocmArea || L.ocmAreas[0],
+    onChange: e => sv("ocmArea", e.target.value),
+    style: {
+      width: "100%"
+    }
+  }, L.ocmAreas.map(a => /*#__PURE__*/React.createElement("option", {
+    key: a
+  }, a)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "Engagement Level"), /*#__PURE__*/React.createElement("select", {
+    value: f.engLevel || "Champion",
+    onChange: e => sv("engLevel", e.target.value),
+    style: {
+      width: "100%"
+    }
+  }, Object.keys(ENG).map(l => /*#__PURE__*/React.createElement("option", {
+    key: l
+  }, l))))), showSteer && /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "Business Function"), /*#__PURE__*/React.createElement("select", {
+    value: f.steerFn || L.steerFns[0],
+    onChange: e => sv("steerFn", e.target.value),
+    style: {
+      width: "100%"
+    }
+  }, L.steerFns.map(x => /*#__PURE__*/React.createElement("option", {
+    key: x
+  }, x)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "Meeting Attendance"), /*#__PURE__*/React.createElement("select", {
+    value: f.meetFreq || "Every meeting",
+    onChange: e => sv("meetFreq", e.target.value),
+    style: {
+      width: "100%"
+    }
+  }, ["Every meeting", "Monthly", "Quarterly", "Ad-hoc", "TBD"].map(x => /*#__PURE__*/React.createElement("option", {
+    key: x
+  }, x)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "Voting Member"), /*#__PURE__*/React.createElement("select", {
+    value: f.voting || "Yes",
+    onChange: e => sv("voting", e.target.value),
+    style: {
+      width: "100%"
+    }
+  }, ["Yes", "No", "Observer"].map(x => /*#__PURE__*/React.createElement("option", {
+    key: x
+  }, x)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "Decision Authority"), /*#__PURE__*/React.createElement("input", {
+    value: f.decisionArea || "",
+    onChange: e => sv("decisionArea", e.target.value),
+    placeholder: "e.g. Budget, Scope"
+  }))), showPMO && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "PMO Area"), /*#__PURE__*/React.createElement("select", {
+    value: f.pmoArea || L.pmoAreas[0],
+    onChange: e => sv("pmoArea", e.target.value),
+    style: {
+      width: "100%"
+    }
+  }, L.pmoAreas.map(a => /*#__PURE__*/React.createElement("option", {
+    key: a
+  }, a)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 3
+    }
+  }, "Notes"), /*#__PURE__*/React.createElement("textarea", {
+    value: f.notes || "",
+    onChange: e => sv("notes", e.target.value),
+    placeholder: "Additional notes\u2026",
+    rows: 2,
+    style: {
+      resize: "vertical",
+      width: "100%"
+    }
+  }))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "flex-end",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: onClose,
+    style: {
+      cursor: "pointer"
+    }
+  }, "Cancel"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => onSave(f),
+    style: {
+      background: ac,
+      color: "#fff",
+      border: "none",
+      cursor: "pointer"
+    }
+  }, "Save"))));
+}
+
+// ── Org Node ───────────────────────────────────────────────
+function OrgNode({
+  nodeId,
+  label,
+  onNav,
+  compact
+}) {
+  const ns = NS[nodeId] || {
+    color: "#888",
+    bg: "#f5f4f0"
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    onClick: () => onNav(NODE_TAB[nodeId]),
+    title: "Open " + label,
+    style: {
+      background: ns.bg,
+      border: "1.5px solid " + ns.color + "40",
+      borderRadius: 10,
+      padding: compact ? "8px 14px" : "11px 20px",
+      textAlign: "center",
+      cursor: "pointer",
+      userSelect: "none",
+      minWidth: compact ? 130 : 170,
+      maxWidth: compact ? 160 : 220
+    },
+    onMouseEnter: e => e.currentTarget.style.boxShadow = "0 2px 10px " + ns.color + "30",
+    onMouseLeave: e => e.currentTarget.style.boxShadow = "none"
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      fontWeight: 500,
+      color: ns.color
+    }
+  }, label), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: ns.color + "88",
+      marginTop: 2
+    }
+  }, "\u2192 open tab"));
+}
+
+// ── App ────────────────────────────────────────────────────
+function App() {
+  const sv = loadS() || SEED;
+  const [tab, setTab] = useState(0);
+  const [coF, setCoF] = useState(null);
+  const [grpF, setGrpF] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [eOpts, setEOpts] = useState({});
+  const [showCfg, setShowCfg] = useState(false);
+  const [listPanel, setListPanel] = useState(null);
+  const [lastSaved, setLastSaved] = useState(null);
+  const [saveMsg, setSaveMsg] = useState("");
+  const [hNodes, setHNodes] = useState(sv.hNodes || DEFAULT_HNODES);
+  const [meta, setMeta] = useState(sv.meta || {
+    name: "S/4HANA Implementation – Julphar",
+    goLive: "",
+    phase: "Explore"
+  });
+  const [execL, setExecL] = useState(sv.execL || []);
+  const [steerL, setSteerL] = useState(sv.steerL || []);
+  const [pmoL, setPmoL] = useState(sv.pmoL || []);
+  const [bpcL, setBpcL] = useState(sv.bpcL || []);
+  const [ocmL, setOcmL] = useState(sv.ocmL || []);
+  const [trackL, setTrackL] = useState(sv.trackL || []);
+  const [coreL, setCoreL] = useState(sv.coreL || []);
+  const [steerMtgs, setSteerMtgs] = useState(sv.steerMtgs || []);
+  const [pmoMtgs, setPmoMtgs] = useState(sv.pmoMtgs || []);
+  const [bpcMtgs, setBpcMtgs] = useState(sv.bpcMtgs || []);
+  const [ocmMtgs, setOcmMtgs] = useState(sv.ocmMtgs || []);
+  const [trackMtgs, setTrackMtgs] = useState(sv.trackMtgs || []);
+  const [projPlan, setProjPlan] = useState(sv.projPlan || []);
+  const [mdPlan, setMdPlan] = useState(sv.mdPlan || []);
+  const [csvPlan, setCsvPlan] = useState(sv.csvPlan || []);
+  const [ocmPlan, setOcmPlan] = useState(sv.ocmPlan || []);
+  const [projDelivs, setProjDelivs] = useState(sv.projDelivs || []);
+  const [csvDelivs, setCsvDelivs] = useState(sv.csvDelivs || []);
+  const defLists = {
+    companies: INIT_COMPANIES,
+    statuses: INIT_STATUSES,
+    modules: INIT_MODULES,
+    tracks: INIT_TRACKS,
+    depts: INIT_DEPTS,
+    ocmAreas: INIT_OCM,
+    steerFns: INIT_STEERFNS,
+    pmoAreas: INIT_PMOAREAS,
+    rolesPmo: INIT_ROLESPMO,
+    rolesExec: INIT_ROLESEXEC,
+    rolesSteer: INIT_ROLESSTEER,
+    rolesBpc: INIT_ROLESBPC,
+    rolesOcm: INIT_ROLESOCM,
+    rolesTrack: INIT_ROLESTRACK,
+    rolesCore: INIT_ROLESCORE
+  };
+  const [L, setL] = useState({
+    ...defLists,
+    ...(sv.lists || {})
+  });
+  const updL = (k, a) => setL(l => ({
+    ...l,
+    [k]: a
+  }));
+  const SETS = {
+    exec: setExecL,
+    steer: setSteerL,
+    pmo: setPmoL,
+    bpc: setBpcL,
+    ocm: setOcmL,
+    track: setTrackL,
+    core: setCoreL
+  };
+  const openE = (p, tgt, opts) => {
+    setEditing({
+      p,
+      tgt
+    });
+    setEOpts(opts || {});
+  };
+  const closeE = () => setEditing(null);
+  const saveE = up => {
+    SETS[editing.tgt](ts => ts.map(t => t.id === up.id ? up : t));
+    closeE();
+  };
+  const delI = (tgt, id) => SETS[tgt](ts => ts.filter(t => t.id !== id));
+  const addI = (tgt, role, extra) => SETS[tgt](ts => [...ts, mkP(role, L.modules[0], L.tracks[0], L.ocmAreas[0], L.pmoAreas[0], L.steerFns[0], {
+    company: "Julphar",
+    ...extra
+  })]);
+  const act = arr => arr.filter(p => p.status === "Active").length;
+  const nav = i => {
+    setTab(i);
+    setCoF(null);
+    setGrpF(null);
+  };
+  const setNode = (id, k, v) => setHNodes(ns => ns.map(n => n.id === id ? {
+    ...n,
+    [k]: v
+  } : n));
+  const vn = id => hNodes.find(n => n.id === id && n.visible);
+  const phases = ["Discover", "Explore", "Realize", "Deploy", "Run"];
+  const ManageBtn = ({
+    id
+  }) => /*#__PURE__*/React.createElement("button", {
+    onClick: () => setListPanel(p => p === id ? null : id),
+    style: {
+      fontSize: 11,
+      padding: "3px 10px",
+      background: listPanel === id ? "#1a1a1a" : "#fff",
+      color: listPanel === id ? "#fff" : "#1a1a1a",
+      border: "0.5px solid rgba(0,0,0,.25)",
+      borderRadius: 6,
+      cursor: "pointer"
+    }
+  }, listPanel === id ? "✕ Close lists" : "⚙ Manage lists");
+  const Empty = ({
+    msg
+  }) => /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "center",
+      padding: "40px 20px",
+      color: "#aaa",
+      background: "#f5f4f0",
+      borderRadius: 10,
+      fontSize: 13
+    }
+  }, msg);
+  const roleOptsFor = tgt => tgt === "pmo" ? L.rolesPmo : tgt === "exec" ? L.rolesExec : tgt === "steer" ? L.rolesSteer : tgt === "bpc" ? L.rolesBpc : tgt === "ocm" ? L.rolesOcm : tgt === "track" ? L.rolesTrack : L.rolesCore;
+  const snapshot = () => ({
+    meta,
+    hNodes,
+    execL,
+    steerL,
+    pmoL,
+    bpcL,
+    ocmL,
+    trackL,
+    coreL,
+    steerMtgs,
+    pmoMtgs,
+    bpcMtgs,
+    ocmMtgs,
+    trackMtgs,
+    projPlan,
+    mdPlan,
+    csvPlan,
+    ocmPlan,
+    projDelivs,
+    csvDelivs,
+    lists: L
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify({
+        ...snapshot(),
+        savedAt: new Date().toISOString()
+      }));
+      setLastSaved(new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit"
+      }));
+    } catch (e) {
+      setLastSaved("(storage full)");
+    }
+  }, [meta, hNodes, execL, steerL, pmoL, bpcL, ocmL, trackL, coreL, steerMtgs, pmoMtgs, bpcMtgs, ocmMtgs, trackMtgs, projPlan, mdPlan, csvPlan, ocmPlan, projDelivs, csvDelivs, L]);
+  const saveToFile = () => {
+    try {
+      const data = JSON.stringify(snapshot());
+      let html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      html = html.replace(/<script type="application\/json" id="app-data">[\s\S]*?<\/script>/, '<script type="application/json" id="app-data">' + data + '<\/script>');
+      const blob = new Blob([html], {
+        type: 'text/html'
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'S4HANA_Project_Org_' + new Date().toISOString().slice(0, 10) + '.html';
+      a.click();
+      URL.revokeObjectURL(url);
+      setSaveMsg("✓ File saved — upload to OneDrive");
+      setTimeout(() => setSaveMsg(""), 4000);
+    } catch (e) {
+      alert("Save failed: " + e.message);
+    }
+  };
+  const exportExcel = () => {
+    try {
+      const wb = XLSX.utils.book_new();
+      const base = [{
+        k: "name",
+        h: "Full Name",
+        w: 25
+      }, {
+        k: "title",
+        h: "Title / Position",
+        w: 30
+      }, {
+        k: "company",
+        h: "Company",
+        w: 12
+      }, {
+        k: "role",
+        h: "Role",
+        w: 25
+      }, {
+        k: "status",
+        h: "Status",
+        w: 12
+      }, {
+        k: "email",
+        h: "Email",
+        w: 30
+      }, {
+        k: "phone",
+        h: "Phone",
+        w: 15
+      }, {
+        k: "dept",
+        h: "Department",
+        w: 18
+      }, {
+        k: "notes",
+        h: "Notes",
+        w: 35
+      }];
+      const mkS = (data, fields) => {
+        const rows = data.length ? data.map(p => {
+          const r = {};
+          fields.forEach(f => {
+            r[f.h] = p[f.k] || "";
+          });
+          return r;
+        }) : [Object.fromEntries(fields.map(f => [f.h, ""]))];
+        const ws = XLSX.utils.json_to_sheet(rows);
+        ws["!cols"] = fields.map(f => ({
+          wch: f.w || 20
+        }));
+        return ws;
+      };
+      const mkDyn = (data, extraFields) => {
+        if (!data.length) return XLSX.utils.json_to_sheet([{}]);
+        const headers = Object.keys(data[0]).filter(k => !k.startsWith("_"));
+        const rows = data.map(r => {
+          const o = {};
+          headers.forEach(h => {
+            o[h] = r[h] || "";
+          });
+          extraFields.forEach(f => {
+            o[f.h] = r[f.k] !== undefined ? String(r[f.k]) : "";
+          });
+          return o;
+        });
+        const ws = XLSX.utils.json_to_sheet(rows);
+        ws["!cols"] = [...headers.map(() => ({
+          wch: 20
+        })), ...extraFields.map(f => ({
+          wch: f.w || 18
+        }))];
+        return ws;
+      };
+      XLSX.utils.book_append_sheet(wb, mkS(execL, base), "Executive Sponsor");
+      XLSX.utils.book_append_sheet(wb, mkS(steerL, [...base, {
+        k: "steerFn",
+        h: "Business Function",
+        w: 22
+      }, {
+        k: "voting",
+        h: "Voting",
+        w: 10
+      }, {
+        k: "meetFreq",
+        h: "Meeting Attendance",
+        w: 18
+      }, {
+        k: "decisionArea",
+        h: "Decision Authority",
+        w: 30
+      }]), "Steering Committee");
+      XLSX.utils.book_append_sheet(wb, mkS(pmoL, [...base, {
+        k: "pmoArea",
+        h: "PMO Area",
+        w: 25
+      }]), "PMO Team");
+      XLSX.utils.book_append_sheet(wb, mkS(bpcL, [...base, {
+        k: "module",
+        h: "SAP Module",
+        w: 25
+      }]), "Business Process Committee");
+      XLSX.utils.book_append_sheet(wb, mkS(ocmL, [...base, {
+        k: "ocmArea",
+        h: "OCM Area",
+        w: 25
+      }, {
+        k: "engLevel",
+        h: "Engagement Level",
+        w: 18
+      }]), "OCM Committee");
+      XLSX.utils.book_append_sheet(wb, mkS(trackL, [...base, {
+        k: "track",
+        h: "Functional Track",
+        w: 20
+      }]), "Track Leads");
+      XLSX.utils.book_append_sheet(wb, mkS(coreL, [...base, {
+        k: "track",
+        h: "Functional Track",
+        w: 20
+      }, {
+        k: "module",
+        h: "SAP Module",
+        w: 25
+      }]), "Core Users & Super Users");
+      const allMtgs = [...steerMtgs.map(m => ({
+        ...m,
+        committee: "Steering"
+      })), ...pmoMtgs.map(m => ({
+        ...m,
+        committee: "PMO"
+      })), ...bpcMtgs.map(m => ({
+        ...m,
+        committee: "BPC"
+      })), ...ocmMtgs.map(m => ({
+        ...m,
+        committee: "OCM"
+      })), ...trackMtgs.map(m => ({
+        ...m,
+        committee: "Track Leads"
+      }))];
+      XLSX.utils.book_append_sheet(wb, mkS(allMtgs.length ? allMtgs : [{}], [{
+        k: "committee",
+        h: "Committee",
+        w: 18
+      }, {
+        k: "date",
+        h: "Date",
+        w: 12
+      }, {
+        k: "time",
+        h: "Time",
+        w: 10
+      }, {
+        k: "type",
+        h: "Type",
+        w: 12
+      }, {
+        k: "status",
+        h: "Status",
+        w: 12
+      }, {
+        k: "agenda",
+        h: "Agenda",
+        w: 40
+      }, {
+        k: "venue",
+        h: "Venue / Link",
+        w: 30
+      }, {
+        k: "minutesLink",
+        h: "Minutes Link",
+        w: 30
+      }]), "Meeting Schedule");
+      XLSX.utils.book_append_sheet(wb, mkDyn(projPlan, [{
+        k: "_status",
+        h: "Confirmation Status",
+        w: 20
+      }, {
+        k: "_notes",
+        h: "Notes",
+        w: 30
+      }]), "Project Plan");
+      XLSX.utils.book_append_sheet(wb, mkDyn(mdPlan, [{
+        k: "_status",
+        h: "Confirmation Status",
+        w: 20
+      }, {
+        k: "_notes",
+        h: "Notes",
+        w: 30
+      }]), "Master Data Plan");
+      XLSX.utils.book_append_sheet(wb, mkDyn(csvPlan, [{
+        k: "_status",
+        h: "Confirmation Status",
+        w: 20
+      }, {
+        k: "_notes",
+        h: "Notes",
+        w: 30
+      }]), "CSV Plan");
+      XLSX.utils.book_append_sheet(wb, mkDyn(ocmPlan, [{
+        k: "_status",
+        h: "Confirmation Status",
+        w: 20
+      }, {
+        k: "_notes",
+        h: "Notes",
+        w: 30
+      }]), "OCM Plan");
+      XLSX.utils.book_append_sheet(wb, mkDyn(projDelivs, [{
+        k: "_received",
+        h: "Receipt Confirmed",
+        w: 18
+      }, {
+        k: "_receiptDate",
+        h: "Receipt Date",
+        w: 14
+      }, {
+        k: "_receiptNotes",
+        h: "Notes",
+        w: 30
+      }]), "Project Deliverables");
+      XLSX.utils.book_append_sheet(wb, mkDyn(csvDelivs, [{
+        k: "_received",
+        h: "Receipt Confirmed",
+        w: 18
+      }, {
+        k: "_receiptDate",
+        h: "Receipt Date",
+        w: 14
+      }, {
+        k: "_receiptNotes",
+        h: "Notes",
+        w: 30
+      }]), "CSV Deliverables");
+      XLSX.writeFile(wb, "S4HANA_Project_Org_" + new Date().toISOString().slice(0, 10) + ".xlsx");
+    } catch (e) {
+      alert("Export failed: " + e.message);
+    }
+  };
+  const importJSON = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const d = JSON.parse(ev.target.result);
+        if (d.meta) setMeta(d.meta);
+        if (d.hNodes) setHNodes(d.hNodes);
+        if (d.execL) setExecL(d.execL);
+        if (d.steerL) setSteerL(d.steerL);
+        if (d.pmoL) setPmoL(d.pmoL);
+        if (d.bpcL) setBpcL(d.bpcL);
+        if (d.ocmL) setOcmL(d.ocmL);
+        if (d.trackL) setTrackL(d.trackL);
+        if (d.coreL) setCoreL(d.coreL);
+        if (d.steerMtgs) setSteerMtgs(d.steerMtgs);
+        if (d.pmoMtgs) setPmoMtgs(d.pmoMtgs);
+        if (d.bpcMtgs) setBpcMtgs(d.bpcMtgs);
+        if (d.ocmMtgs) setOcmMtgs(d.ocmMtgs);
+        if (d.trackMtgs) setTrackMtgs(d.trackMtgs);
+        if (d.projPlan) setProjPlan(d.projPlan);
+        if (d.mdPlan) setMdPlan(d.mdPlan);
+        if (d.csvPlan) setCsvPlan(d.csvPlan);
+        if (d.ocmPlan) setOcmPlan(d.ocmPlan);
+        if (d.projDelivs) setProjDelivs(d.projDelivs);
+        if (d.csvDelivs) setCsvDelivs(d.csvDelivs);
+        if (d.lists) setL({
+          ...defLists,
+          ...d.lists
+        });
+        setSaveMsg("✓ Imported");
+        setTimeout(() => setSaveMsg(""), 3000);
+      } catch (err) {
+        alert("Invalid file: " + err.message);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+  const clearAll = () => {
+    if (!window.confirm("Clear ALL data and reset to defaults?")) return;
+    localStorage.removeItem(LS_KEY);
+    setMeta(SEED.meta);
+    setHNodes(DEFAULT_HNODES);
+    setL({
+      ...defLists
+    });
+    setExecL(SEED.execL);
+    setSteerL(SEED.steerL);
+    setPmoL(SEED.pmoL);
+    setBpcL(SEED.bpcL);
+    setOcmL(SEED.ocmL);
+    setTrackL(SEED.trackL);
+    setCoreL(SEED.coreL);
+    setSteerMtgs([]);
+    setPmoMtgs([]);
+    setBpcMtgs([]);
+    setOcmMtgs([]);
+    setTrackMtgs([]);
+    setProjPlan([]);
+    setMdPlan([]);
+    setCsvPlan([]);
+    setOcmPlan([]);
+    setProjDelivs([]);
+    setCsvDelivs([]);
+    setSaveMsg("✓ Reset");
+    setTimeout(() => setSaveMsg(""), 3000);
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#fff",
+      borderRadius: 14,
+      overflow: "hidden",
+      boxShadow: "0 2px 20px rgba(0,0,0,.09)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#fff",
+      borderBottom: "0.5px solid rgba(0,0,0,.09)",
+      padding: "14px 20px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 12,
+      flexWrap: "wrap"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 34,
+      height: 34,
+      background: "#185FA5",
+      borderRadius: 9,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      flexShrink: 0
+    }
+  }, /*#__PURE__*/React.createElement("svg", {
+    width: "20",
+    height: "20",
+    viewBox: "0 0 18 18",
+    fill: "none"
+  }, /*#__PURE__*/React.createElement("rect", {
+    x: "1",
+    y: "1",
+    width: "7",
+    height: "7",
+    rx: "1.5",
+    fill: "white",
+    opacity: "0.95"
+  }), /*#__PURE__*/React.createElement("rect", {
+    x: "10",
+    y: "1",
+    width: "7",
+    height: "7",
+    rx: "1.5",
+    fill: "white",
+    opacity: "0.55"
+  }), /*#__PURE__*/React.createElement("rect", {
+    x: "1",
+    y: "10",
+    width: "7",
+    height: "7",
+    rx: "1.5",
+    fill: "white",
+    opacity: "0.55"
+  }), /*#__PURE__*/React.createElement("rect", {
+    x: "10",
+    y: "10",
+    width: "7",
+    height: "7",
+    rx: "1.5",
+    fill: "white",
+    opacity: "0.95"
+  }))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 160
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    value: meta.name,
+    onChange: e => setMeta(m => ({
+      ...m,
+      name: e.target.value
+    })),
+    style: {
+      fontWeight: 500,
+      fontSize: 16,
+      border: "none",
+      background: "transparent",
+      padding: 0,
+      width: "100%",
+      maxWidth: 340
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "#888",
+      marginTop: 1
+    }
+  }, "SAP S/4HANA \xB7 Julphar \xD7 IBM \xD7 SAP")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      alignItems: "center",
+      flexWrap: "wrap"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 12,
+      color: "#888"
+    }
+  }, "Phase:"), /*#__PURE__*/React.createElement("select", {
+    value: meta.phase,
+    onChange: e => setMeta(m => ({
+      ...m,
+      phase: e.target.value
+    })),
+    style: {
+      fontSize: 12,
+      padding: "3px 8px",
+      width: "auto"
+    }
+  }, phases.map(p => /*#__PURE__*/React.createElement("option", {
+    key: p
+  }, p))), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 12,
+      color: "#888"
+    }
+  }, "Go-Live:"), /*#__PURE__*/React.createElement("input", {
+    type: "date",
+    value: meta.goLive,
+    onChange: e => setMeta(m => ({
+      ...m,
+      goLive: e.target.value
+    })),
+    style: {
+      fontSize: 12,
+      padding: "3px 8px",
+      width: "auto"
+    }
+  }))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      marginTop: 10,
+      flexWrap: "wrap",
+      alignItems: "center",
+      justifyContent: "space-between"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      flexWrap: "wrap"
+    }
+  }, [{
+    label: "Customer",
+    c: "Julphar"
+  }, {
+    label: "SI Partner",
+    c: "IBM"
+  }, {
+    label: "ERP",
+    c: "SAP"
+  }].map(b => {
+    const co = CO[b.c];
+    return /*#__PURE__*/React.createElement("span", {
+      key: b.c,
+      style: {
+        fontSize: 11,
+        fontWeight: 500,
+        background: co.bg,
+        color: co.color,
+        border: "0.5px solid " + co.border,
+        borderRadius: 20,
+        padding: "2px 10px"
+      }
+    }, b.label, ": ", b.c);
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      alignItems: "center",
+      flexWrap: "wrap"
+    }
+  }, lastSaved && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      color: "#aaa"
+    }
+  }, "\uD83D\uDCBE Saved ", lastSaved), saveMsg && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      color: "#0F6E56",
+      fontWeight: 500
+    }
+  }, saveMsg), /*#__PURE__*/React.createElement("button", {
+    onClick: saveToFile,
+    style: {
+      fontSize: 11,
+      padding: "3px 10px",
+      background: "#185FA5",
+      color: "#fff",
+      border: "none",
+      borderRadius: 6,
+      cursor: "pointer",
+      fontWeight: 500
+    }
+  }, "\uD83D\uDCBE Save to file"), /*#__PURE__*/React.createElement("button", {
+    onClick: exportExcel,
+    style: {
+      fontSize: 11,
+      padding: "3px 10px",
+      background: "#E1F5EE",
+      color: "#085041",
+      border: "0.5px solid #9FE1CB",
+      borderRadius: 6,
+      cursor: "pointer"
+    }
+  }, "\u2B07 Export Excel"), /*#__PURE__*/React.createElement("label", {
+    style: {
+      fontSize: 11,
+      padding: "3px 10px",
+      background: "#E6F1FB",
+      color: "#0C447C",
+      border: "0.5px solid #B5D4F4",
+      borderRadius: 6,
+      cursor: "pointer"
+    }
+  }, "\u2B06 Import JSON", /*#__PURE__*/React.createElement("input", {
+    type: "file",
+    accept: ".json",
+    onChange: importJSON,
+    style: {
+      display: "none"
+    }
+  })), /*#__PURE__*/React.createElement("button", {
+    onClick: clearAll,
+    style: {
+      fontSize: 11,
+      padding: "3px 10px",
+      background: "#FAECE7",
+      color: "#993C1D",
+      border: "0.5px solid #F5C4B3",
+      borderRadius: 6,
+      cursor: "pointer"
+    }
+  }, "\u21BA Reset"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      marginTop: 12,
+      flexWrap: "wrap"
+    }
+  }, /*#__PURE__*/React.createElement(SPill, {
+    label: "PMO",
+    val: pmoL.filter(p => p.name).length,
+    total: pmoL.length,
+    color: "#5F5E5A",
+    bg: "#F1EFE8"
+  }), /*#__PURE__*/React.createElement(SPill, {
+    label: "Exec",
+    val: execL.filter(p => p.name).length,
+    total: execL.length || "—",
+    color: "#185FA5",
+    bg: "#E6F1FB"
+  }), /*#__PURE__*/React.createElement(SPill, {
+    label: "Steering",
+    val: act(steerL),
+    total: steerL.length,
+    color: "#533AB7",
+    bg: "#EEEDFE"
+  }), /*#__PURE__*/React.createElement(SPill, {
+    label: "BPC",
+    val: bpcL.filter(p => p.name).length,
+    total: bpcL.length,
+    color: "#0F6E56",
+    bg: "#E1F5EE"
+  }), /*#__PURE__*/React.createElement(SPill, {
+    label: "OCM",
+    val: act(ocmL),
+    total: ocmL.length,
+    color: "#993556",
+    bg: "#FBEAF0"
+  }), /*#__PURE__*/React.createElement(SPill, {
+    label: "Track Leads",
+    val: act(trackL),
+    total: trackL.length,
+    color: "#854F0B",
+    bg: "#FAEEDA"
+  }), /*#__PURE__*/React.createElement(SPill, {
+    label: "Core Users",
+    val: coreL.filter(p => p.name).length,
+    total: coreL.length,
+    color: "#3B6D11",
+    bg: "#EAF3DE"
+  }), /*#__PURE__*/React.createElement(SPill, {
+    label: "Proj Plan",
+    val: projPlan.filter(r => r._status === "Completed").length,
+    total: projPlan.length,
+    color: "#185FA5",
+    bg: "#E6F1FB"
+  }), /*#__PURE__*/React.createElement(SPill, {
+    label: "Deliverables",
+    val: projDelivs.filter(r => r._received).length + csvDelivs.filter(r => r._received).length,
+    total: projDelivs.length + csvDelivs.length,
+    color: "#533AB7",
+    bg: "#EEEDFE"
+  }))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#fff",
+      borderBottom: "0.5px solid rgba(0,0,0,.09)",
+      display: "flex",
+      overflowX: "auto",
+      padding: "0 20px"
+    }
+  }, TABS.map((t, i) => /*#__PURE__*/React.createElement("button", {
+    key: i,
+    onClick: () => nav(i),
+    style: {
+      padding: "10px 14px",
+      fontSize: 12,
+      fontWeight: tab === i ? 500 : 400,
+      color: tab === i ? "#185FA5" : "#888",
+      background: "none",
+      border: "none",
+      borderBottom: tab === i ? "2px solid #185FA5" : "2px solid transparent",
+      borderRadius: 0,
+      whiteSpace: "nowrap",
+      cursor: "pointer"
+    }
+  }, t))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: 20
+    }
+  }, tab === 0 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 20,
+      flexWrap: "wrap",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "#5a5a5a",
+      maxWidth: 560
+    }
+  }, "Programme governance hierarchy. Click any box to open that team's tab. PMO sits parallel \u2014 support relationship, no direct reporting line."), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setShowCfg(c => !c),
+    style: {
+      fontSize: 12,
+      background: showCfg ? "#185FA5" : "#fff",
+      color: showCfg ? "#fff" : "#185FA5",
+      border: "0.5px solid #185FA5",
+      borderRadius: 6,
+      padding: "5px 12px",
+      cursor: "pointer"
+    }
+  }, showCfg ? "✕ Close config" : "⚙ Configure")), showCfg && /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#f5f4f0",
+      borderRadius: 10,
+      padding: 16,
+      marginBottom: 24,
+      display: "grid",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      fontWeight: 500,
+      color: "#888",
+      marginBottom: 4
+    }
+  }, "HIERARCHY CONFIGURATION"), hNodes.map(n => {
+    const ns = NS[n.id] || {
+      color: "#888",
+      bg: "#eee"
+    };
+    return /*#__PURE__*/React.createElement("div", {
+      key: n.id,
+      style: {
+        background: "#fff",
+        border: "0.5px solid rgba(0,0,0,.09)",
+        borderRadius: 8,
+        padding: "10px 14px",
+        display: "flex",
+        alignItems: "center",
+        gap: 12,
+        flexWrap: "wrap"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        width: 12,
+        height: 12,
+        borderRadius: 3,
+        background: ns.bg,
+        border: "2px solid " + ns.color,
+        flexShrink: 0
+      }
+    }), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 13,
+        fontWeight: 500,
+        minWidth: 200,
+        color: n.visible ? "#1a1a1a" : "#aaa"
+      }
+    }, n.label), /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: 10,
+        alignItems: "center",
+        flexWrap: "wrap"
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 11,
+        color: "#888"
+      }
+    }, "Level:"), /*#__PURE__*/React.createElement("select", {
+      value: n.level,
+      onChange: e => setNode(n.id, "level", +e.target.value),
+      style: {
+        fontSize: 12,
+        width: "auto",
+        padding: "2px 6px"
+      }
+    }, [0, 1, 2, 3, 4].map(l => /*#__PURE__*/React.createElement("option", {
+      key: l,
+      value: l
+    }, l))), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 11,
+        color: "#888"
+      }
+    }, "Line:"), /*#__PURE__*/React.createElement("select", {
+      value: n.conn,
+      onChange: e => setNode(n.id, "conn", e.target.value),
+      style: {
+        fontSize: 12,
+        width: "auto",
+        padding: "2px 6px"
+      }
+    }, /*#__PURE__*/React.createElement("option", {
+      value: "solid"
+    }, "Solid"), /*#__PURE__*/React.createElement("option", {
+      value: "dotted"
+    }, "Dotted"), /*#__PURE__*/React.createElement("option", {
+      value: "none"
+    }, "None (parallel)")), /*#__PURE__*/React.createElement("label", {
+      style: {
+        display: "flex",
+        alignItems: "center",
+        gap: 4,
+        fontSize: 11,
+        color: "#888",
+        cursor: "pointer"
+      }
+    }, /*#__PURE__*/React.createElement("input", {
+      type: "checkbox",
+      checked: n.visible,
+      onChange: e => setNode(n.id, "visible", e.target.checked),
+      style: {
+        width: "auto"
+      }
+    }), " Visible")));
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 40,
+      justifyContent: "center",
+      alignItems: "flex-start"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center"
+    }
+  }, vn("exec") && /*#__PURE__*/React.createElement(OrgNode, {
+    nodeId: "exec",
+    label: "Executive Sponsor",
+    onNav: nav
+  }), vn("exec") && vn("steer") && /*#__PURE__*/React.createElement(VLine, {
+    h: 28
+  }), vn("steer") && /*#__PURE__*/React.createElement(OrgNode, {
+    nodeId: "steer",
+    label: "Steering Committee",
+    onNav: nav
+  }), vn("steer") && (vn("bpc") || vn("ocm")) && /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      width: "100%"
+    }
+  }, /*#__PURE__*/React.createElement(VLine, {
+    h: 18
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "flex-start"
+    }
+  }, vn("bpc") && vn("ocm") ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "flex-end"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center"
+    }
+  }, /*#__PURE__*/React.createElement(HBar, {
+    w: 55
+  }), /*#__PURE__*/React.createElement(VLine, {
+    h: 16
+  })), /*#__PURE__*/React.createElement(OrgNode, {
+    nodeId: "bpc",
+    label: "BPC",
+    onNav: nav,
+    compact: true
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "flex-start"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center"
+    }
+  }, /*#__PURE__*/React.createElement(VLine, {
+    h: 16
+  }), /*#__PURE__*/React.createElement(HBar, {
+    w: 55
+  })), /*#__PURE__*/React.createElement(OrgNode, {
+    nodeId: "ocm",
+    label: "OCM Committee",
+    onNav: nav,
+    compact: true
+  }))) : vn("bpc") ? /*#__PURE__*/React.createElement(OrgNode, {
+    nodeId: "bpc",
+    label: "BPC",
+    onNav: nav,
+    compact: true
+  }) : /*#__PURE__*/React.createElement(OrgNode, {
+    nodeId: "ocm",
+    label: "OCM Committee",
+    onNav: nav,
+    compact: true
+  }))), vn("track") && /*#__PURE__*/React.createElement(VLine, {
+    h: 24
+  }), vn("track") && /*#__PURE__*/React.createElement(OrgNode, {
+    nodeId: "track",
+    label: "Track Leads",
+    onNav: nav
+  }), vn("core") && vn("track") && /*#__PURE__*/React.createElement(VLine, {
+    h: 24
+  }), vn("core") && /*#__PURE__*/React.createElement(OrgNode, {
+    nodeId: "core",
+    label: "Core Users / Super Users",
+    onNav: nav
+  })), vn("pmo") && /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      marginTop: 90
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: "#aaa",
+      marginBottom: 6,
+      letterSpacing: "0.5px"
+    }
+  }, "PARALLEL SUPPORT"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      border: "1.5px dashed #bbb",
+      borderRadius: 10,
+      padding: 4
+    }
+  }, /*#__PURE__*/React.createElement(OrgNode, {
+    nodeId: "pmo",
+    label: "PMO Team",
+    onNav: nav
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: "#aaa",
+      marginTop: 8,
+      textAlign: "center",
+      maxWidth: 160,
+      fontStyle: "italic",
+      lineHeight: 1.4
+    }
+  }, "No direct reporting line"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 24,
+      padding: "10px 14px",
+      background: "#f5f4f0",
+      borderRadius: 8,
+      display: "flex",
+      gap: 16,
+      flexWrap: "wrap",
+      alignItems: "center"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      fontWeight: 500,
+      color: "#888"
+    }
+  }, "LEGEND:"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 6,
+      fontSize: 11,
+      color: "#5a5a5a"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 24,
+      height: 1,
+      borderTop: "2px solid #aaa"
+    }
+  }), " Reports to"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 6,
+      fontSize: 11,
+      color: "#5a5a5a"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 24,
+      height: 1,
+      borderTop: "2px dashed #bbb"
+    }
+  }), " Parallel / support"))), tab === 1 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      marginBottom: 14,
+      flexWrap: "wrap",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "#5a5a5a",
+      maxWidth: 540
+    }
+  }, "Project Management Office \u2014 managing governance, reporting, risks, issues, scheduling, finance and quality."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      flexShrink: 0
+    }
+  }, /*#__PURE__*/React.createElement(ManageBtn, {
+    id: "pmo"
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: () => addI("pmo", L.rolesPmo[0], {
+      pmoArea: L.pmoAreas[0]
+    }),
+    style: {
+      background: "#5F5E5A",
+      color: "#fff",
+      border: "none",
+      borderRadius: 6,
+      padding: "6px 12px",
+      cursor: "pointer"
+    }
+  }, "+ Add Member"))), listPanel === "pmo" && /*#__PURE__*/React.createElement(ListManager, {
+    lists: L,
+    updateList: updL,
+    accent: "#5F5E5A",
+    tabLists: [{
+      key: "rolesPmo",
+      label: "PMO Roles"
+    }, {
+      key: "pmoAreas",
+      label: "PMO Areas"
+    }, {
+      key: "companies",
+      label: "Companies"
+    }, {
+      key: "statuses",
+      label: "Statuses"
+    }]
+  }), /*#__PURE__*/React.createElement(CoFilter, {
+    items: pmoL,
+    filter: coF,
+    setFilter: setCoF
+  }), /*#__PURE__*/React.createElement(GFilter, {
+    items: pmoL,
+    keyFn: p => p.pmoArea || L.pmoAreas[0],
+    labels: L.pmoAreas,
+    accent: "#5F5E5A",
+    filter: grpF,
+    setFilter: setGrpF
+  }), !pmoL.length && /*#__PURE__*/React.createElement(Empty, {
+    msg: "No PMO members \u2014 click + Add Member to start."
+  }), /*#__PURE__*/React.createElement(GroupedMembers, {
+    items: pmoL,
+    groupKey: "pmoArea",
+    groupLabels: L.pmoAreas,
+    coFilter: coF,
+    grpFilter: grpF,
+    onEdit: p => openE(p, "pmo", {
+      showPMO: true
+    }),
+    onDel: id => delI("pmo", id),
+    accent: "#5F5E5A",
+    accentBg: "#F1EFE8",
+    extraFn: p => /*#__PURE__*/React.createElement(Tag, {
+      label: p.role,
+      bg: "#F1EFE8",
+      color: "#5F5E5A"
+    })
+  }), /*#__PURE__*/React.createElement(MPanel, {
+    title: "PMO Meeting Schedule",
+    meetings: pmoMtgs,
+    setMeetings: setPmoMtgs,
+    accent: "#5F5E5A"
+  })), tab === 2 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      marginBottom: 14,
+      flexWrap: "wrap",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "#5a5a5a",
+      maxWidth: 540
+    }
+  }, "Core project leadership \u2014 Executive Sponsor, Project Managers, SI Partner Lead and Change Manager."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      flexShrink: 0
+    }
+  }, /*#__PURE__*/React.createElement(ManageBtn, {
+    id: "exec"
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: () => addI("exec", L.rolesExec[0]),
+    style: {
+      background: "#185FA5",
+      color: "#fff",
+      border: "none",
+      borderRadius: 6,
+      padding: "6px 12px",
+      cursor: "pointer"
+    }
+  }, "+ Add Leader"))), listPanel === "exec" && /*#__PURE__*/React.createElement(ListManager, {
+    lists: L,
+    updateList: updL,
+    accent: "#185FA5",
+    tabLists: [{
+      key: "rolesExec",
+      label: "Exec Roles"
+    }, {
+      key: "companies",
+      label: "Companies"
+    }, {
+      key: "statuses",
+      label: "Statuses"
+    }, {
+      key: "depts",
+      label: "Departments"
+    }]
+  }), /*#__PURE__*/React.createElement(CoFilter, {
+    items: execL,
+    filter: coF,
+    setFilter: setCoF
+  }), !execL.length && /*#__PURE__*/React.createElement(Empty, {
+    msg: "No leadership members \u2014 click + Add Leader to start."
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fill,minmax(300px,1fr))",
+      gap: 12
+    }
+  }, execL.filter(p => !coF || p.company === coF).map(p => /*#__PURE__*/React.createElement("div", {
+    key: p.id,
+    style: {
+      background: "#fff",
+      border: "0.5px solid rgba(0,0,0,.09)",
+      borderRadius: 10,
+      padding: "14px 16px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "flex-start",
+      gap: 12
+    }
+  }, /*#__PURE__*/React.createElement(Av, {
+    name: p.name,
+    size: 42
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontWeight: 500,
+      fontSize: 14,
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap"
+    }
+  }, p.name || /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "#bbb"
+    }
+  }, "Unnamed")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "#185FA5",
+      fontWeight: 500,
+      marginTop: 1
+    }
+  }, p.role), p.title && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "#888",
+      fontStyle: "italic",
+      marginTop: 1
+    }
+  }, p.title), p.email && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#185FA5",
+      marginTop: 4
+    }
+  }, p.email)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 4
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => openE(p, "exec"),
+    style: {
+      fontSize: 11,
+      padding: "2px 8px",
+      color: "#185FA5",
+      background: "#E6F1FB",
+      border: "none",
+      borderRadius: 4,
+      cursor: "pointer"
+    }
+  }, "Edit"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => delI("exec", p.id),
+    style: {
+      fontSize: 11,
+      padding: "2px 8px",
+      color: "#993C1D",
+      background: "#FAECE7",
+      border: "none",
+      borderRadius: 4,
+      cursor: "pointer"
+    }
+  }, "Del"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 10,
+      display: "flex",
+      gap: 5,
+      flexWrap: "wrap"
+    }
+  }, /*#__PURE__*/React.createElement(Badge, {
+    status: p.status
+  }), /*#__PURE__*/React.createElement(CoBadge, {
+    company: p.company || "Other"
+  })))))), tab === 3 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      marginBottom: 14,
+      flexWrap: "wrap",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "#5a5a5a",
+      maxWidth: 540
+    }
+  }, "Steering Committee \u2014 executive oversight, escalation resolution, key decision approvals."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      flexShrink: 0
+    }
+  }, /*#__PURE__*/React.createElement(ManageBtn, {
+    id: "steer"
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: () => addI("steer", L.rolesSteer[0], {
+      steerFn: L.steerFns[0],
+      meetFreq: "Every meeting",
+      voting: "Yes"
+    }),
+    style: {
+      background: "#533AB7",
+      color: "#fff",
+      border: "none",
+      borderRadius: 6,
+      padding: "6px 12px",
+      cursor: "pointer"
+    }
+  }, "+ Add Member"))), listPanel === "steer" && /*#__PURE__*/React.createElement(ListManager, {
+    lists: L,
+    updateList: updL,
+    accent: "#533AB7",
+    tabLists: [{
+      key: "rolesSteer",
+      label: "Steering Roles"
+    }, {
+      key: "steerFns",
+      label: "Business Functions"
+    }, {
+      key: "companies",
+      label: "Companies"
+    }, {
+      key: "statuses",
+      label: "Statuses"
+    }]
+  }), /*#__PURE__*/React.createElement(CoFilter, {
+    items: steerL,
+    filter: coF,
+    setFilter: setCoF
+  }), !steerL.length && /*#__PURE__*/React.createElement(Empty, {
+    msg: "No steering committee members."
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fill,minmax(290px,1fr))",
+      gap: 12
+    }
+  }, steerL.filter(p => !coF || p.company === coF).map(p => /*#__PURE__*/React.createElement("div", {
+    key: p.id,
+    style: {
+      background: "#fff",
+      border: "0.5px solid rgba(0,0,0,.09)",
+      borderRadius: 10,
+      padding: "14px 16px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "flex-start",
+      gap: 12
+    }
+  }, /*#__PURE__*/React.createElement(Av, {
+    name: p.name,
+    size: 38
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontWeight: 500,
+      fontSize: 14,
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap"
+    }
+  }, p.name || /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "#bbb"
+    }
+  }, "Unnamed")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "#533AB7",
+      fontWeight: 500,
+      marginTop: 1
+    }
+  }, p.role), p.title && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "#888",
+      fontStyle: "italic",
+      marginTop: 1
+    }
+  }, p.title), p.email && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#185FA5",
+      marginTop: 3
+    }
+  }, p.email)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 4
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => openE(p, "steer", {
+      showSteer: true
+    }),
+    style: {
+      fontSize: 11,
+      padding: "2px 8px",
+      color: "#533AB7",
+      background: "#EEEDFE",
+      border: "none",
+      borderRadius: 4,
+      cursor: "pointer"
+    }
+  }, "Edit"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => delI("steer", p.id),
+    style: {
+      fontSize: 11,
+      padding: "2px 8px",
+      color: "#993C1D",
+      background: "#FAECE7",
+      border: "none",
+      borderRadius: 4,
+      cursor: "pointer"
+    }
+  }, "Del"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 10,
+      display: "flex",
+      gap: 5,
+      flexWrap: "wrap"
+    }
+  }, /*#__PURE__*/React.createElement(Badge, {
+    status: p.status
+  }), /*#__PURE__*/React.createElement(CoBadge, {
+    company: p.company || "Other"
+  }), p.voting === "Yes" && /*#__PURE__*/React.createElement(Tag, {
+    label: "Voting",
+    bg: "#E6F1FB",
+    color: "#0C447C"
+  }), p.steerFn && /*#__PURE__*/React.createElement(Tag, {
+    label: p.steerFn
+  })), p.decisionArea && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 8,
+      fontSize: 11,
+      color: "#888"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "#aaa"
+    }
+  }, "Decides: "), p.decisionArea), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 6,
+      display: "flex",
+      justifyContent: "space-between"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      color: "#aaa"
+    }
+  }, "Attendance:"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      fontWeight: 500,
+      color: "#5a5a5a"
+    }
+  }, p.meetFreq || "TBD"))))), steerL.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 16,
+      background: "#f5f4f0",
+      borderRadius: 10,
+      padding: "12px 16px",
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))",
+      gap: 8
+    }
+  }, [{
+    l: "Total",
+    v: steerL.length,
+    c: "#1a1a1a"
+  }, {
+    l: "Voting",
+    v: steerL.filter(p => p.voting === "Yes").length,
+    c: "#533AB7"
+  }, {
+    l: "Active",
+    v: act(steerL),
+    c: "#0F6E56"
+  }, {
+    l: "Functions",
+    v: new Set(steerL.map(p => p.steerFn).filter(Boolean)).size,
+    c: "#3B6D11"
+  }].map(x => /*#__PURE__*/React.createElement("div", {
+    key: x.l,
+    style: {
+      background: "#fff",
+      border: "0.5px solid rgba(0,0,0,.09)",
+      borderRadius: 8,
+      padding: "8px 12px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 20,
+      fontWeight: 500,
+      color: x.c
+    }
+  }, x.v), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginTop: 2
+    }
+  }, x.l)))), /*#__PURE__*/React.createElement(MPanel, {
+    title: "SteerCo Meeting Schedule",
+    meetings: steerMtgs,
+    setMeetings: setSteerMtgs,
+    accent: "#533AB7"
+  })), tab === 4 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      marginBottom: 14,
+      flexWrap: "wrap",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "#5a5a5a",
+      maxWidth: 540
+    }
+  }, "Business Process Committee \u2014 process owners and SMEs accountable for fit-gap analysis and process sign-off."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      flexShrink: 0
+    }
+  }, /*#__PURE__*/React.createElement(ManageBtn, {
+    id: "bpc"
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: () => addI("bpc", L.rolesBpc[0], {
+      module: L.modules[0]
+    }),
+    style: {
+      background: "#0F6E56",
+      color: "#fff",
+      border: "none",
+      borderRadius: 6,
+      padding: "6px 12px",
+      cursor: "pointer"
+    }
+  }, "+ Add Member"))), listPanel === "bpc" && /*#__PURE__*/React.createElement(ListManager, {
+    lists: L,
+    updateList: updL,
+    accent: "#0F6E56",
+    tabLists: [{
+      key: "rolesBpc",
+      label: "BPC Roles"
+    }, {
+      key: "modules",
+      label: "SAP Modules"
+    }, {
+      key: "companies",
+      label: "Companies"
+    }, {
+      key: "statuses",
+      label: "Statuses"
+    }]
+  }), /*#__PURE__*/React.createElement(CoFilter, {
+    items: bpcL,
+    filter: coF,
+    setFilter: setCoF
+  }), /*#__PURE__*/React.createElement(GFilter, {
+    items: bpcL,
+    keyFn: p => p.module,
+    labels: L.modules,
+    accent: "#0F6E56",
+    filter: grpF,
+    setFilter: setGrpF
+  }), !bpcL.length && /*#__PURE__*/React.createElement(Empty, {
+    msg: "No BPC members."
+  }), /*#__PURE__*/React.createElement(GroupedMembers, {
+    items: bpcL,
+    groupKey: "module",
+    groupLabels: L.modules,
+    coFilter: coF,
+    grpFilter: grpF,
+    onEdit: p => openE(p, "bpc", {
+      showModule: true
+    }),
+    onDel: id => delI("bpc", id),
+    accent: "#0F6E56",
+    accentBg: "#E1F5EE",
+    extraFn: p => /*#__PURE__*/React.createElement(Tag, {
+      label: p.role,
+      bg: "#f5f4f0",
+      color: "#5a5a5a"
+    })
+  }), /*#__PURE__*/React.createElement(MPanel, {
+    title: "BPO / BPC Meeting Schedule",
+    meetings: bpcMtgs,
+    setMeetings: setBpcMtgs,
+    accent: "#0F6E56"
+  })), tab === 5 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      marginBottom: 14,
+      flexWrap: "wrap",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "#5a5a5a",
+      maxWidth: 540
+    }
+  }, "OCM Committee \u2014 champions, communicators, trainers and HR partners driving adoption."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      flexShrink: 0
+    }
+  }, /*#__PURE__*/React.createElement(ManageBtn, {
+    id: "ocm"
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: () => addI("ocm", L.rolesOcm[0], {
+      ocmArea: L.ocmAreas[0],
+      engLevel: "Champion"
+    }),
+    style: {
+      background: "#993556",
+      color: "#fff",
+      border: "none",
+      borderRadius: 6,
+      padding: "6px 12px",
+      cursor: "pointer"
+    }
+  }, "+ Add Member"))), listPanel === "ocm" && /*#__PURE__*/React.createElement(ListManager, {
+    lists: L,
+    updateList: updL,
+    accent: "#993556",
+    tabLists: [{
+      key: "rolesOcm",
+      label: "OCM Roles"
+    }, {
+      key: "ocmAreas",
+      label: "OCM Areas"
+    }, {
+      key: "companies",
+      label: "Companies"
+    }, {
+      key: "statuses",
+      label: "Statuses"
+    }]
+  }), /*#__PURE__*/React.createElement(CoFilter, {
+    items: ocmL,
+    filter: coF,
+    setFilter: setCoF
+  }), /*#__PURE__*/React.createElement(GFilter, {
+    items: ocmL,
+    keyFn: p => p.ocmArea,
+    labels: L.ocmAreas,
+    accent: "#993556",
+    filter: grpF,
+    setFilter: setGrpF
+  }), !ocmL.length && /*#__PURE__*/React.createElement(Empty, {
+    msg: "No OCM members."
+  }), /*#__PURE__*/React.createElement(GroupedMembers, {
+    items: ocmL,
+    groupKey: "ocmArea",
+    groupLabels: L.ocmAreas,
+    coFilter: coF,
+    grpFilter: grpF,
+    onEdit: p => openE(p, "ocm", {
+      showOCM: true
+    }),
+    onDel: id => delI("ocm", id),
+    accent: "#993556",
+    accentBg: "#FBEAF0",
+    extraFn: p => {
+      const es = ENG[p.engLevel] || ENG.Neutral;
+      return /*#__PURE__*/React.createElement(Tag, {
+        label: p.engLevel || "Champion",
+        bg: es.bg,
+        color: es.color
+      });
+    }
+  }), ocmL.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 16,
+      background: "#f5f4f0",
+      borderRadius: 10,
+      padding: "12px 16px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      fontWeight: 500,
+      color: "#888",
+      marginBottom: 10
+    }
+  }, "AREA COVERAGE"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit,minmax(155px,1fr))",
+      gap: 8
+    }
+  }, L.ocmAreas.map(a => {
+    const n = ocmL.filter(p => p.ocmArea === a).length;
+    return /*#__PURE__*/React.createElement("div", {
+      key: a,
+      style: {
+        background: "#fff",
+        border: "0.5px solid rgba(0,0,0,.09)",
+        borderRadius: 8,
+        padding: "8px 12px"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 11,
+        color: "#888",
+        marginBottom: 3
+      }
+    }, a), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 18,
+        fontWeight: 500,
+        color: n > 0 ? "#993556" : "#ccc"
+      }
+    }, n));
+  }))), /*#__PURE__*/React.createElement(MPanel, {
+    title: "OCM Meeting Schedule",
+    meetings: ocmMtgs,
+    setMeetings: setOcmMtgs,
+    accent: "#993556"
+  })), tab === 6 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      marginBottom: 14,
+      flexWrap: "wrap",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "#5a5a5a",
+      maxWidth: 540
+    }
+  }, "Track leads accountable for scope, timeline, quality and delivery within each functional workstream."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      flexShrink: 0
+    }
+  }, /*#__PURE__*/React.createElement(ManageBtn, {
+    id: "track"
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: () => addI("track", L.rolesTrack[0], {
+      track: L.tracks[0]
+    }),
+    style: {
+      background: "#854F0B",
+      color: "#fff",
+      border: "none",
+      borderRadius: 6,
+      padding: "6px 12px",
+      cursor: "pointer"
+    }
+  }, "+ Add Lead"))), listPanel === "track" && /*#__PURE__*/React.createElement(ListManager, {
+    lists: L,
+    updateList: updL,
+    accent: "#854F0B",
+    tabLists: [{
+      key: "rolesTrack",
+      label: "Track Lead Roles"
+    }, {
+      key: "tracks",
+      label: "Functional Tracks"
+    }, {
+      key: "companies",
+      label: "Companies"
+    }, {
+      key: "statuses",
+      label: "Statuses"
+    }]
+  }), /*#__PURE__*/React.createElement(CoFilter, {
+    items: trackL,
+    filter: coF,
+    setFilter: setCoF
+  }), /*#__PURE__*/React.createElement(GFilter, {
+    items: trackL,
+    keyFn: p => p.track,
+    labels: L.tracks,
+    accent: "#854F0B",
+    filter: grpF,
+    setFilter: setGrpF
+  }), !trackL.length && /*#__PURE__*/React.createElement(Empty, {
+    msg: "No track leads."
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fill,minmax(265px,1fr))",
+      gap: 12
+    }
+  }, trackL.filter(p => (!coF || p.company === coF) && (!grpF || p.track === grpF)).map(p => /*#__PURE__*/React.createElement(PCard, {
+    key: p.id,
+    p: p,
+    onEdit: p => openE(p, "track", {
+      showTrack: true
+    }),
+    onDel: id => delI("track", id),
+    accent: "#854F0B",
+    accentBg: "#FAEEDA",
+    extra: /*#__PURE__*/React.createElement(Tag, {
+      label: p.track || "",
+      bg: "#FAEEDA",
+      color: "#633806"
+    })
+  }))), /*#__PURE__*/React.createElement(MPanel, {
+    title: "Track Lead Meeting Schedule",
+    meetings: trackMtgs,
+    setMeetings: setTrackMtgs,
+    accent: "#854F0B"
+  })), tab === 7 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      marginBottom: 14,
+      flexWrap: "wrap",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: "#5a5a5a",
+      maxWidth: 540
+    }
+  }, "Core team members and super users \u2014 backbone of the implementation and day-one support network."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      flexShrink: 0
+    }
+  }, /*#__PURE__*/React.createElement(ManageBtn, {
+    id: "core"
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: () => addI("core", L.rolesCore[0]),
+    style: {
+      background: "#3B6D11",
+      color: "#fff",
+      border: "none",
+      borderRadius: 6,
+      padding: "6px 12px",
+      cursor: "pointer"
+    }
+  }, "+ Add Member"))), listPanel === "core" && /*#__PURE__*/React.createElement(ListManager, {
+    lists: L,
+    updateList: updL,
+    accent: "#3B6D11",
+    tabLists: [{
+      key: "rolesCore",
+      label: "Core User Roles"
+    }, {
+      key: "tracks",
+      label: "Tracks"
+    }, {
+      key: "modules",
+      label: "SAP Modules"
+    }, {
+      key: "companies",
+      label: "Companies"
+    }, {
+      key: "statuses",
+      label: "Statuses"
+    }]
+  }), /*#__PURE__*/React.createElement(CoFilter, {
+    items: coreL,
+    filter: coF,
+    setFilter: setCoF
+  }), /*#__PURE__*/React.createElement(GFilter, {
+    items: coreL,
+    keyFn: p => p.track,
+    labels: L.tracks,
+    accent: "#3B6D11",
+    filter: grpF,
+    setFilter: setGrpF
+  }), !coreL.length && /*#__PURE__*/React.createElement(Empty, {
+    msg: "No core users."
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))",
+      gap: 10
+    }
+  }, coreL.filter(p => (!coF || p.company === coF) && (!grpF || p.track === grpF)).map(p => /*#__PURE__*/React.createElement(PCard, {
+    key: p.id,
+    p: p,
+    onEdit: p => openE(p, "core", {
+      showModule: true,
+      showTrack: true
+    }),
+    onDel: id => delI("core", id),
+    accent: "#3B6D11",
+    accentBg: "#EAF3DE",
+    extra: /*#__PURE__*/React.createElement(Tag, {
+      label: p.role,
+      bg: "#EAF3DE",
+      color: "#3B6D11"
+    })
+  }))), coreL.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 16,
+      background: "#f5f4f0",
+      borderRadius: 10,
+      padding: "12px 16px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      fontWeight: 500,
+      color: "#888",
+      marginBottom: 8
+    }
+  }, "ROLE BREAKDOWN"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 14,
+      flexWrap: "wrap"
+    }
+  }, L.rolesCore.map(r => {
+    const n = coreL.filter(p => p.role === r).length;
+    return n > 0 ? /*#__PURE__*/React.createElement("span", {
+      key: r,
+      style: {
+        fontSize: 12,
+        color: "#5a5a5a"
+      }
+    }, r, ": ", /*#__PURE__*/React.createElement("strong", {
+      style: {
+        color: "#1a1a1a"
+      }
+    }, n)) : null;
+  })))), tab === 8 && /*#__PURE__*/React.createElement(PlanTab, {
+    title: "Project Plan",
+    data: projPlan,
+    setData: setProjPlan,
+    accent: "#185FA5",
+    icon: "\uD83D\uDCCB"
+  }), tab === 9 && /*#__PURE__*/React.createElement(PlanTab, {
+    title: "Master Data Plan",
+    data: mdPlan,
+    setData: setMdPlan,
+    accent: "#0F6E56",
+    icon: "\uD83D\uDDC2\uFE0F"
+  }), tab === 10 && /*#__PURE__*/React.createElement(PlanTab, {
+    title: "CSV Plan",
+    data: csvPlan,
+    setData: setCsvPlan,
+    accent: "#533AB7",
+    icon: "\u2705"
+  }), tab === 11 && /*#__PURE__*/React.createElement(PlanTab, {
+    title: "OCM Plan",
+    data: ocmPlan,
+    setData: setOcmPlan,
+    accent: "#993556",
+    icon: "\uD83D\uDD04"
+  }), tab === 12 && /*#__PURE__*/React.createElement(DeliverablesTab, {
+    title: "Project Deliverables",
+    data: projDelivs,
+    setData: setProjDelivs,
+    accent: "#854F0B",
+    icon: "\uD83D\uDCE6"
+  }), tab === 13 && /*#__PURE__*/React.createElement(DeliverablesTab, {
+    title: "CSV Deliverables",
+    data: csvDelivs,
+    setData: setCsvDelivs,
+    accent: "#3B6D11",
+    icon: "\uD83D\uDCC4"
+  })), editing && /*#__PURE__*/React.createElement(Modal, {
+    person: editing.p,
+    onSave: saveE,
+    onClose: closeE,
+    roleOpts: roleOptsFor(editing.tgt),
+    showModule: eOpts.showModule,
+    showTrack: eOpts.showTrack,
+    showOCM: eOpts.showOCM,
+    showSteer: eOpts.showSteer,
+    showPMO: eOpts.showPMO,
+    accent: AC[editing.tgt],
+    L: L
+  }));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App));</script>
+</body>
+</html>
